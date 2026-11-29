@@ -78,7 +78,13 @@ Lee `references/disposicion.md` antes de colocar nada: geometría, tamaños de c
 - **¿Una o dos protoboards?** Si el circuito no cabe con holgura, usa `tableros:2`. Divide por bloques, une GND y la alimentación entre las dos y pasa pocas señales.
 - **Placas de desarrollo**: tapan las columnas que ocupan, así que solo quedan libres las filas de fuera. Saca cada señal por un hueco libre de la columna del pin y llévala con un cable recto hasta una zona libre.
 - **LEDs** con su resistencia en serie, calculada. **Electrolíticos** con el hueco del + dicho en el texto. **Cerámicos** con su código (`104`).
-- Código de colores constante: rojo para alimentación, negro (o verde) para tierra, otros colores para señal, y el mismo color para la misma función.
+- Código de colores (obligatorio): solo siete colores para los cables, con este reparto:
+  - **Alimentación (2)**: **rojo** = VCC (+) y **negro** = tierra (GND). Solo para eso.
+  - **Señal (4)**: **azul**, **amarillo**, **verde** y **salmón**. Usa salmón para los cables que actúan como interruptores.
+  - **Cursor (1)**: **blanco**, reservado para la conexión al punto medio de un potenciómetro ajustable.
+  - Un proyecto puede reservar uno de los colores de conexión para una función concreta (por ejemplo, el azul para −15 V), pero debe decirlo en la leyenda y mantenerlo en todo el montaje.
+  - El mismo color para la misma función en todo el montaje. Los colores de LED y de las bandas de resistencias no son colores de cable.
+  - No uses otros colores (naranja, violeta, gris, café…) para cables.
 
 ### 4. Escribe la página
 
@@ -120,7 +126,7 @@ Corrige hasta que diga `OK`. Los pines del esquema sin pieza física (fuente, ge
 
 ### 6. Revisa una vez y entrega
 
-Sirve la carpeta con `python3 -m http.server 8765 --bind 127.0.0.1`, porque los navegadores automatizados suelen bloquear `file://`. Toma **una** captura del último paso con «Mostrar todas las etiquetas» activado. Busca cuerpos solapados, cables que pasan sobre la pata de otra pieza y etiquetas ilegibles. Corrige lo que veas y apaga el servidor. Después:
+Sirve la carpeta con `python3 -m http.server 8765 --bind 127.0.0.1`, porque los navegadores automatizados suelen bloquear `file://`. Toma **una** captura del último paso con «Mostrar todas las etiquetas» activado. Busca cuerpos solapados, cables que pasan sobre la pata de otra pieza y etiquetas ilegibles. Comprueba en una ventana estrecha que el botón **Ampliar / Reducir** quede visible al recorrer el tablero y que puedas llegar a los extremos horizontal y vertical en ambas vistas. Corrige lo que veas y apaga el servidor. Después:
 
 - si hay herramienta Artifact, publica la página (es privada por defecto) y da el enlace;
 - si no, da la ruta del archivo: se abre con doble clic en cualquier navegador.

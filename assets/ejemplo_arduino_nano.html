@@ -1,4 +1,5 @@
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Arduino Nano con LEDs</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,15 +24,16 @@
   --line:#2a3542; --accent:#79a6ff; --accent-soft:#1b2a45; --warn:#ff8a7e; --warn-soft:#3a1d1b;
   --ok:#62d69a; --ok-soft:#14301f; --bench:#121920; color-scheme:dark }
 
-body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
 .wrap{max-width:1200px;margin:0 auto;padding-block:22px 48px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
-  display:grid;gap:18px}
+  display:grid;gap:18px;min-width:0}
 h1{font-family:var(--f-head);font-weight:700;font-size:30px;line-height:1.1;margin:0;letter-spacing:-.01em;text-wrap:balance}
 .sub{margin:4px 0 0;color:var(--muted);max-width:70ch}
 .kicker{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.stage{background:var(--bench);border-radius:14px;padding:10px;display:grid;gap:10px}
-.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.stage{background:var(--bench);border-radius:14px;padding:10px;display:grid;gap:10px;min-width:0}
+.toolbar{position:sticky;top:0;z-index:10;background:var(--bench);padding:8px 0;
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .btn{font:600 14px/1 var(--f-body);color:var(--ink);background:var(--surface);border:1px solid var(--line);
   border-radius:8px;padding:9px 13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{border-color:var(--accent)}
@@ -43,17 +45,37 @@ h1{font-family:var(--f-head);font-weight:700;font-size:30px;line-height:1.1;marg
 .counter{font-family:var(--f-mono);font-size:13px;color:var(--muted);margin-left:4px;font-variant-numeric:tabular-nums}
 .spacer{flex:1}
 .toggle{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);cursor:pointer}
-.board-wrap{overflow-x:auto;border-radius:10px}
-.board-area{position:relative;min-width:760px}
+/* Navegación de la protoboard en vista normal y ampliada. */
+#board-size-toggle{margin-left:auto;min-height:40px;white-space:nowrap}
+.board-help{margin:0;font-size:13px;color:var(--muted)}
+.board-wrap{overflow:auto;max-height:52vh;max-height:52dvh;min-width:0;max-width:100%;scrollbar-gutter:stable;
+  overscroll-behavior:contain;cursor:grab;border:1px solid var(--line);border-radius:10px}
+.board-wrap:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.board-area{width:max(100%,var(--board-width,960px))}
+.stage.is-expanded .board-wrap{max-height:72vh;max-height:72dvh}
+.stage.is-expanded .board-area{width:max(145%,var(--board-expanded-width,1536px))}
+.board-wrap.is-dragging{cursor:grabbing;user-select:none}
+.board-wrap.is-dragging .part{cursor:grabbing}
+@media (max-width:600px){
+  .toolbar{gap:6px}
+  .toolbar .hint,.toolbar .spacer{display:none}
+  .toolbar .toggle{width:100%}
+  .toolbar .btn{padding:10px;font-size:13px}
+  .counter,.board-help{font-size:12px}
+  #board-size-toggle{order:-1;margin-left:0}
+}
 #bb{display:block;width:100%;height:auto}
 .hint{font-size:13px;color:var(--muted)}
 /* ficha de la pieza tocada */
-.ficha{position:absolute;z-index:5;width:min(350px,calc(100% - 16px));background:var(--surface);color:var(--ink);border:1px solid var(--line);
+.ficha{position:fixed;z-index:30;box-sizing:border-box;right:max(12px,env(safe-area-inset-right,0px));
+  bottom:max(12px,env(safe-area-inset-bottom,0px));width:min(380px,calc(100vw - 24px));max-height:48vh;max-height:48dvh;
+  overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--ink);border:1px solid var(--line);
   border-radius:12px;box-shadow:0 12px 32px rgba(10,20,35,.22);padding:12px 14px;font-size:13.5px;line-height:1.45}
-.ficha-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ficha-h{position:sticky;top:-12px;z-index:1;background:var(--surface);padding-block:4px;
+  display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .ficha-h b{font-family:var(--f-head);font-size:19px}
 .pill{font:600 10.5px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--surface-2);border-radius:999px;padding:2px 8px}
-.ficha .x{margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:0 2px}
+.ficha .x{min-width:32px;min-height:32px;margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:0 2px}
 .ficha p{margin:6px 0 0}
 .ficha .tw{overflow-x:auto}
 .ficha table{width:100%;border-collapse:collapse;margin:8px 0 6px}
@@ -172,8 +194,13 @@ aside{display:grid;gap:14px;min-width:0}
       <span class="hint">· Toca una pieza para ver qué es</span>
       <span class="spacer"></span>
       <label class="toggle"><input type="checkbox" id="labels"> Mostrar todas las etiquetas</label>
+      <button class="btn" id="board-size-toggle" type="button" aria-controls="board-viewport" aria-pressed="false">Ampliar</button>
     </div>
-    <div class="board-wrap"><div class="board-area" id="area"><svg id="bb" aria-label="Protoboard con el montaje"></svg><div class="ficha" id="ficha" role="dialog" aria-label="Pieza seleccionada" hidden></div></div></div>
+    <p class="board-help" id="board-navigation-help">Arrastra la protoboard para moverte. También puedes usar las barras, el panel táctil o las flechas del teclado al enfocar el tablero.</p>
+    <div class="board-wrap" id="board-viewport" tabindex="0" role="region" aria-label="Montaje desplazable" aria-describedby="board-navigation-help">
+      <div class="board-area" id="area"><svg id="bb" aria-label="Protoboard con el montaje"></svg></div>
+    </div>
+    <div class="ficha" id="ficha" role="dialog" aria-label="Pieza seleccionada" hidden></div>
   </section>
   <div class="info">
     <article class="card" id="card" aria-live="polite"></article>
@@ -194,7 +221,7 @@ const CONFIG={
   huecoRiel0:4,
   rieles:{'T-':'sin usar','T+':'sin usar','B-':'GND','B+':'sin usar'},
   fuente:null,salidas:null,entradas:null,
-  leyenda:[['black','Negro: GND'],['orange','Naranja: pin D2'],['blue','Azul: pin D3']],
+  leyenda:[['black','Negro: GND'],['salmon','Salmón: pin D2'],['blue','Azul: pin D3']],
   externos:{},
   prueba:{
     lecturas:[['Pin D2','p2'],['Pin D3','p3'],['I LED1','i1'],['I LED2','i2']],
@@ -233,7 +260,7 @@ const PARTS=[
    conex:{'D2':'D2','D3':'D3','GND':'GND'},
    info:'Arduino Nano (ATmega328P). Sus pines digitales D2 y D3 encienden los LEDs. Va a horcajadas sobre la canaleta, con el USB hacia la derecha.'},
   {id:'gN',step:3,type:'wire',pts:[[15,'j'],[15,'B-']],color:'black',net:'GND',info:'GND del Nano (pin de la fila g, columna 15) al riel GND.'},
-  {id:'wD2',step:4,type:'wire',pts:[[16,'h'],[8,'h']],color:'orange',net:'D2',info:'Saca el pin D2 (columna 16) hasta la zona de los LEDs.'},
+  {id:'wD2',step:4,type:'wire',pts:[[16,'h'],[8,'h']],color:'salmon',net:'D2',info:'Saca el pin D2 (columna 16) hasta la zona de los LEDs.'},
   {id:'wD3',step:4,type:'wire',pts:[[17,'i'],[6,'i']],color:'blue',net:'D3',info:'Saca el pin D3 (columna 17) hasta la zona de los LEDs. Va por la fila i para no tocar el cable de D2.'},
   {id:'R1',step:5,type:'res',a:[8,'f'],b:[4,'f'],ref:'R1',ohm:'220 Ω',bands:['red','red','brown','gold'],nets:['D2','A1'],
    info:'Limita la corriente de LED1: (5 − 1,9) V / 220 Ω ≈ 14 mA, por debajo de los 20 mA recomendados por pin.'},
@@ -253,7 +280,7 @@ const STEPS=[
   why:'El Nano tiene 0,6" entre sus filas de pines: en c y g le quedan 2 huecos libres por arriba y 3 por abajo en cada columna. Esos huecos libres son los que se usan para conectarlo.'},
  {t:'Tierra',body:'Un cable negro va de <code>15j</code>, la columna del pin GND, al riel GND.',
   why:'Sin la tierra común, los LEDs no tendrían por dónde devolver la corriente al Nano.'},
- {t:'Cables de los pines D2 y D3',body:'Coloca el cable naranja <code>16h–8h</code> (D2) y el azul <code>17i–6i</code> (D3). Van por filas distintas.',
+ {t:'Cables de los pines D2 y D3',body:'Coloca el cable salmón <code>16h–8h</code> (D2) y el azul <code>17i–6i</code> (D3). Van por filas distintas.',
   why:'Cada cable sale por un hueco libre de la columna del pin y lleva la señal a la zona izquierda, donde hay espacio para los LEDs.'},
  {t:'Resistencias de 220 Ω',body:'R1 va en <code>8f–4f</code> y R2 en <code>6g–2g</code>. Las bandas son rojo, rojo, café y dorado.',
   why:'R = (5 − V<sub>F</sub>) / I: con unos 14 mA, R ≈ 220 Ω. Así el pin no supera los 20 mA recomendados.'},
@@ -275,8 +302,8 @@ const rielesDe=b=>Array.isArray(CONFIG.rieles)?(CONFIG.rieles[(b||1)-1]||{}):(CO
 const cx=c=>BX+24+(c-1)*P;
 const ROW={'T-':108,'T+':126,a:162,b:180,c:198,d:216,e:234,f:288,g:306,h:324,i:342,j:360,'B-':396,'B+':414};
 const railHole=c=>(((c-(CONFIG.huecoRiel0??4))%6)+6)%6!==0;
-const C={red:'#d7263d',black:'#202124',green:'#2e9b4f',yellow:'#f2c230',orange:'#f08a24',blue:'#2f6fdc',violet:'#8e44c9',white:'#f7f7f4',gray:'#8a9199',brown:'#7b4a24'};
-const CNAME={red:'rojo',black:'negro',green:'verde',yellow:'amarillo',orange:'naranja',blue:'azul',violet:'violeta',white:'blanco',gray:'gris',brown:'café'};
+const C={red:'#d7263d',black:'#202124',green:'#2e9b4f',yellow:'#f2c230',orange:'#f08a24',blue:'#2f6fdc',violet:'#8e44c9',white:'#f7f7f4',gray:'#8a9199',brown:'#7b4a24',salmon:'#fa8072'};
+const CNAME={red:'rojo',black:'negro',green:'verde',yellow:'amarillo',orange:'naranja',blue:'azul',violet:'violeta',white:'blanco',gray:'gris',brown:'café',salmon:'salmón'};
 const BAND={black:'#1b1b1b',brown:'#7b4a24',red:'#cc2a2f',orange:'#e8731a',yellow:'#e6c21a',green:'#2e8b3a',blue:'#2c5fd0',violet:'#7d3fb0',gray:'#8f8f8f',white:'#f5f5f5',gold:'#c8a03c',silver:'#b8bcc2'};
 const BANDN={black:'negro',brown:'café',red:'rojo',orange:'naranja',yellow:'amarillo',green:'verde',blue:'azul',violet:'violeta',gray:'gris',white:'blanco',gold:'dorado',silver:'plateado'};
 const RAILN={'T+':'riel sup. +','T-':'riel sup. −','B-':'riel inf. −','B+':'riel inf. +'};
@@ -581,10 +608,10 @@ function unidas(p,net){ // otras piezas con una pata en la misma red
       out.push(q.step>cur?`<span class="note">${t}, paso ${q.step}</span>`:t); break; } }
   return [...new Set(out)].join(', ')||'—';
 }
-const ficha=document.getElementById('ficha'),area=document.getElementById('area');
-let selP=null,selPt=null;
-function seleccionar(p,pt){
-  selP=p;selPt=pt;
+const ficha=document.getElementById('ficha');
+let selP=null;
+function seleccionar(p){
+  selP=p;
   PARTS.forEach(q=>q.el.classList.toggle('sel',q===p));
   selL.innerHTML=holesOf(p).map(h=>{const q=hp(h);return `<circle class="selring" cx="${q.x}" cy="${q.y}" r="7.5"/>`}).join('');
   const st=STEPS[p.step-1],esCable=p.type==='wire';
@@ -596,15 +623,8 @@ function seleccionar(p,pt){
     <div class="pie"><span>Paso ${p.step}: ${st?st.t:''}</span>${p.step!==cur?'<button class="ir" type="button">Ir al paso</button>':''}</div>`;
   ficha.querySelector('.x').addEventListener('click',cerrarFicha);
   const ir=ficha.querySelector('.ir');
-  if(ir) ir.addEventListener('click',()=>{stop();go(p.step);seleccionar(p,selPt)});
+  if(ir) ir.addEventListener('click',()=>{stop();go(p.step);seleccionar(p)});
   ficha.hidden=false;
-  const A=area.getBoundingClientRect(),W=ficha.offsetWidth,H=ficha.offsetHeight;
-  let x=pt.x-A.left+14,y=pt.y-A.top+14;
-  if(x+W>A.width-8) x=pt.x-A.left-W-14;
-  x=Math.max(8,Math.min(x,A.width-W-8));
-  if(y+H>A.height-8) y=pt.y-A.top-H-14;
-  y=Math.max(8,y);
-  ficha.style.left=x+'px';ficha.style.top=y+'px';
 }
 function pinesModuloHTML(p){ // todas las interacciones posibles de la placa con su entorno, agrupadas por función
   const grupos={};
@@ -628,8 +648,8 @@ const tagsL=svg.querySelector('#tags'),ringsL=svg.querySelector('#rings'),flowL=
 for(const p of PARTS){
   const g=document.createElementNS(NS,'g');g.setAttribute('class','part');g.innerHTML=renderPart(p);
   g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',`${nombrePieza(p)}: ${TIPO[p.type]||p.type}`);
-  g.addEventListener('click',e=>{e.stopPropagation();seleccionar(p,{x:e.clientX,y:e.clientY})});
-  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();const r=g.getBoundingClientRect();seleccionar(p,{x:r.left+r.width/2,y:r.top+r.height/2})}});
+  g.addEventListener('click',e=>{e.stopPropagation();seleccionar(p)});
+  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seleccionar(p)}});
   LAY[p.z||(p.type==='wire'?1:2)].appendChild(g);p.el=g;
   if(p.ref){const t=document.createElementNS(NS,'g');t.setAttribute('class','tag');t.innerHTML=tagSVG(p);tagsL.appendChild(t);p.tag=t}
 }
@@ -757,8 +777,71 @@ document.getElementById('prev').addEventListener('click',()=>{stop();go(cur-1)})
 document.getElementById('next').addEventListener('click',()=>{stop();go(cur+1)});
 document.getElementById('replay').addEventListener('click',()=>{stop();go(cur)});
 document.getElementById('labels').addEventListener('change',e=>{labelsOn=e.target.checked;go(cur,false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')cerrarFicha()});
 svg.addEventListener('click',()=>cerrarFicha());
 document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,button'))return;if(e.key==='ArrowRight'){stop();go(cur+1)}if(e.key==='ArrowLeft'){stop();go(cur-1)}});
+// ---------- navegación del tablero ----------
+(()=>{
+  const stage=document.querySelector('.stage');
+  const viewport=document.getElementById('board-viewport'), board=document.getElementById('area');
+  const toggle=document.getElementById('board-size-toggle');
+  const naturalWidth=Math.max(960,VBW);
+  board.style.setProperty('--board-width',naturalWidth+'px');
+  board.style.setProperty('--board-expanded-width',Math.round(naturalWidth*1.6)+'px');
+
+  // Conserva el punto central de la zona visible al cambiar de escala.
+  function setExpanded(expanded){
+    const centerX=(viewport.scrollLeft+viewport.clientWidth/2)/board.offsetWidth;
+    const centerY=(viewport.scrollTop+viewport.clientHeight/2)/board.offsetHeight;
+    stage.classList.toggle('is-expanded',expanded);
+    toggle.setAttribute('aria-pressed',String(expanded));
+    toggle.textContent=expanded?'Reducir':'Ampliar';
+    viewport.scrollLeft=centerX*board.offsetWidth-viewport.clientWidth/2;
+    viewport.scrollTop=centerY*board.offsetHeight-viewport.clientHeight/2;
+  }
+  toggle.addEventListener('click',()=>setExpanded(!stage.classList.contains('is-expanded')));
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape')return;
+    if(!ficha.hidden){cerrarFicha();return}
+    if(stage.classList.contains('is-expanded')){setExpanded(false);toggle.focus({preventScroll:true})}
+  });
+  viewport.addEventListener('keydown',event=>{
+    if(event.target!==viewport)return;
+    const distance=60;
+    const moves={ArrowLeft:[-distance,0],ArrowRight:[distance,0],ArrowUp:[0,-distance],ArrowDown:[0,distance],PageUp:[0,-viewport.clientHeight*.85],PageDown:[0,viewport.clientHeight*.85]};
+    if(moves[event.key]){event.preventDefault();event.stopPropagation();viewport.scrollBy(...moves[event.key])}
+    else if(event.key==='Home'||event.key==='End'){
+      event.preventDefault();event.stopPropagation();
+      viewport.scrollTo(event.key==='Home'?0:viewport.scrollWidth,event.key==='Home'?0:viewport.scrollHeight);
+    }
+  },true);
+
+  // El desplazamiento táctil y las barras usan el scroll nativo.
+  // El umbral distingue un arrastre con ratón de un clic en una pieza.
+  let drag=null,suppressClick=false;
+  viewport.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='mouse'||event.button!==0||!board.contains(event.target))return;
+    suppressClick=false;
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop,moved:false};
+  });
+  window.addEventListener('pointermove',event=>{
+    if(!drag||event.pointerId!==drag.id)return;
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(dx,dy)<6)return;
+    if(!drag.moved){drag.moved=true;viewport.classList.add('is-dragging');viewport.setPointerCapture(event.pointerId)}
+    event.preventDefault();viewport.scrollLeft=drag.left-dx;viewport.scrollTop=drag.top-dy;
+  },{passive:false});
+  function endDrag(event){
+    if(!drag||event.pointerId!==drag.id)return;
+    suppressClick=drag.moved;
+    if(viewport.hasPointerCapture(event.pointerId))viewport.releasePointerCapture(event.pointerId);
+    drag=null;viewport.classList.remove('is-dragging');
+  }
+  window.addEventListener('pointerup',endDrag);
+  window.addEventListener('pointercancel',endDrag);
+  viewport.addEventListener('click',event=>{
+    if(suppressClick&&event.detail>0){event.preventDefault();event.stopImmediatePropagation();suppressClick=false}
+  },true);
+})();
+
 go(1,false);
 </script>

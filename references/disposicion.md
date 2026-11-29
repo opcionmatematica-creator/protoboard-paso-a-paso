@@ -33,7 +33,7 @@ Lo que sigue salió de montar y verificar circuitos reales con esta plantilla. C
 
 ## Cables
 
-- Rojo para alimentación, negro (o verde) para tierra, y otros colores para señal. El mismo color para la misma función en todo el montaje (por ejemplo, amarillo para las salidas). Muchas rúbricas de laboratorio califican este código.
+- Rojo para VCC (+) y negro para tierra (GND); para señal, azul, amarillo, verde o salmón, y blanco solo para el cursor de un potenciómetro. El mismo color para la misma función en todo el montaje (por ejemplo, amarillo para las salidas). Muchas rúbricas de laboratorio califican este código.
 - **Cómo evitar cruces:** dos cables largos que recorren el mismo tramo horizontal no se cruzan si van por **filas distintas** y ninguno termina dentro del tramo del otro en su misma fila. Las columnas de la protoboard hacen el resto, porque llevan la conexión por debajo. Ejemplo verificado: `13i→33i` y `25g→5g` se solapan en x pero no se tocan.
 - Un cable no debe pasar justo encima del hueco donde termina otra pieza en la misma fila. Se ve como si conectara.
 - Si un cable sale de la protoboard por encima de los rieles (hacia una carga externa), hazlo salir por una columna **sin hueco** en el riel (ver `huecoRiel0`). Así no parece enchufado al riel.

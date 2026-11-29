@@ -45,7 +45,7 @@ const CONFIG={
           bornes:[{riel:'T+',txt:'CH1 +',color:'red'},{riel:'B-',txt:'COM −',color:'black'}]},   // o null; borne con tab:2 para la protoboard 2
   salidas:{paso:11, items:[{c:4,txt:'MOTOR · MA'},{c:34,txt:'MOTOR · MB'}], centro:'motor DC entre los bornes'}, // o null
   entradas:{paso:10, items:[{c:7,txt:'A'},{c:31,txt:'B'}]},  // o null; van debajo de la última protoboard
-  leyenda:[['red','Rojo: alimentación'],['black','Negro: tierra'],[['blue','violet'],'Azul y violeta: …']],
+  leyenda:[['red','Rojo: VCC'],['black','Negro: tierra'],['blue','Azul: …'],['salmon','Salmón: …']],
   notaTitulo:'Cómo funciona',   // título de la nota de cada paso; en un curso, p. ej. 'Para la sustentación'
   tituloCorto:'Puente H',        // nombre corto para la pestaña del navegador (opcional)
   vistaPlacas:'realista',        // vista inicial de las placas: 'realista' o 'bloque'
@@ -55,7 +55,8 @@ const CONFIG={
 ```
 
 - `fuente.paso`: a partir de ese paso las pantallas de la fuente se encienden. Los cables de la fuente son piezas `wire` con un extremo `{fuente:'T+'}`.
-- Colores de cable: `red`, `black`, `green`, `yellow`, `orange`, `blue`, `violet`, `white`, `gray`, `brown`, o cualquier `#rrggbb`.
+- Colores de cable (solo estos siete): `red` (VCC), `black` (tierra), `blue`, `yellow`, `green`, `salmon` y `white` (solo cursor de potenciómetro). Ver el código de colores en SKILL.md.
+- `--actualizar` conserva los colores de los montajes previos. Para ajustar un montaje a la paleta actual, edita los cables, la leyenda y los pasos que mencionan esos colores.
 
 ## PARTS
 
@@ -156,8 +157,8 @@ Va a horcajadas sobre la canaleta. La pata 1 queda en `[c,'f']`; las patas 1…n
 
 ```js
 {id:'jMA',step:4,type:'wire',pts:[[4,'e'],[4,'f']],color:'yellow',net:'MA'}
-{id:'wOUT',step:7,type:'wire',pts:[[12,'j'],[12,'a',2]],color:'orange',net:'OUT'}   // de la protoboard 1 a la 2
-{id:'inA',step:10,type:'wire',pts:[[7,'j'],[7,'B-']],color:'white',net:'IN_A',sw:'A'}
+{id:'wOUT',step:7,type:'wire',pts:[[12,'j'],[12,'a',2]],color:'salmon',net:'OUT'}   // de la protoboard 1 a la 2
+{id:'inA',step:10,type:'wire',pts:[[7,'j'],[7,'B-']],color:'salmon',net:'IN_A',sw:'A'}   // interruptor: salmón, no blanco
 ```
 
 - **Cada cable es un solo tramo recto, horizontal o vertical**: `pts` tiene exactamente dos puntos en la misma fila o la misma columna. El verificador rechaza las curvas, las diagonales y los cables con codos. Cuando hace falta una esquina, usa dos cables que lleguen a huecos distintos de **la misma columna** (la columna los une por debajo) o pon el componente para que la conexión quede alineada.

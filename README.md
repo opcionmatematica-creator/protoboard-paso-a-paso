@@ -6,6 +6,7 @@ Skill de Claude Code: **le pasas un esquemático y te monta la animación paso a
 
 - **Cables siempre rectos**, horizontales o verticales. El verificador rechaza curvas y diagonales.
 - **Una o dos protoboards**: si el circuito no cabe en una, se reparte en dos, unidas por sus rieles.
+- **Ampliar / Reducir** mantiene a mano el control de tamaño al recorrer el tablero. En ambas vistas puedes desplazarte en horizontal y vertical con el ratón, la pantalla táctil o las flechas al enfocar el tablero.
 - **LEDs realistas**: lado plano, yunque y poste, 3 o 5 mm, color real. Se encienden en la prueba y su ficha muestra V<sub>F</sub> e I.
 - **Condensadores realistas**: cerámico con su código (104 = 100 nF), poliéster y multicapa; electrolítico visto desde arriba, con franja «−» y tapa de aluminio.
 - **Botón «⚡ Corriente»** para mostrar u ocultar la animación de la corriente.
