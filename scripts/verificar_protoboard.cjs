@@ -48,14 +48,17 @@ const node = h => (h[1].length > 1 ? 'RIEL' + h[1] : ('abcde'.includes(h[1]) ? '
 const par = {}; const f = x => { par[x] ??= x; return par[x] === x ? x : (par[x] = f(par[x])); };
 const unir = (a, b) => { par[f(a)] = f(b); };
 const usados = {};
-function usar(h, quien) {
-  if (!isHole(h)) return;
+function revisarHueco(h, quien) {
   const [c, r] = h;
   if (!(r in { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1, h: 1, i: 1, j: 1, 'T-': 1, 'T+': 1, 'B-': 1, 'B+': 1 })) errs.push(`${quien}: fila desconocida ${r}`);
   if (c < 1 || c > NC) errs.push(`${quien}: columna ${c} fuera de la protoboard (1–${NC})`);
   const b = h[2] || 1;
   if (b < 1 || b > NB) errs.push(`${quien}: protoboard ${b} no existe (CONFIG.tableros = ${NB})`);
   if (r.length > 1 && !railHole(c)) errs.push(`${quien}: el riel no tiene hueco en la columna ${c} (huecoRiel0=${g0})`);
+}
+function usar(h, quien) {
+  if (!isHole(h)) return;
+  revisarHueco(h, quien);
   const k = nombreH(h);
   if (usados[k]) errs.push(`hueco ${k} usado por ${usados[k]} y ${quien}`);
   usados[k] = quien;
@@ -88,7 +91,9 @@ for (const p of PARTS) {
       const [A, B] = e.map(px);
       if (Math.abs(A.x - B.x) > 0.5 && Math.abs(A.y - B.y) > 0.5) errs.push(`${p.id}: cable en diagonal de ${e.map(nombreH).join(' a ')}; debe ir en una misma fila o una misma columna`);
     }
-    if (p.sw) for (const [, dest] of (CONFIG.prueba?.estados || []).flatMap(E => Object.entries(E.sw || {}).filter(([k]) => k === p.id))) {
+    const estadosSw = [...(CONFIG.prueba?.estados || []), ...STEPS.flatMap(st => (st.med && st.med.estados) || [])];
+    const destinos = [...new Map(estadosSw.flatMap(E => Object.entries(E.sw || {}).filter(([k]) => k === p.id)).map(([, d]) => [nombreH(d), d])).values()];
+    if (p.sw) for (const dest of destinos) {
       const [A, B] = [e[0], dest].map(px);
       if (Math.abs(A.x - B.x) > 0.5 && Math.abs(A.y - B.y) > 0.5) errs.push(`${p.id}: en la prueba el interruptor va en diagonal hasta ${nombreH(dest)}`);
       usar(dest, p.id + ' (prueba)');
@@ -131,6 +136,113 @@ for (const [n, s] of Object.entries(porRed)) if (s.size > 1) errs.push(`red ${n}
 const nodoDe = {};
 for (const [n, s] of Object.entries(porRed)) { const x = [...s][0]; if (nodoDe[x] && nodoDe[x] !== n) errs.push(`redes ${nodoDe[x]} y ${n} quedaron unidas (${x})`); nodoDe[x] = n; }
 
+
+// 3) pasos de medición (step.med): instrumentos, puntas y circuito abierto para el amperímetro
+const TIERRA = CONFIG.tierraRed || 'GND';
+const nodoP = h => isHole(h) ? node(h) : (h.sal !== undefined ? 'SAL' + h.sal : 'FUENTE' + h.fuente + '@' + (h.tab || 1));
+const extremos = q => q.type === 'wire' ? q.pts : patas(q).map(l => l.h);
+function conectividad(n, abre, enlaces) {   // piezas montadas hasta el paso n, sin las retiradas, más los enlaces dados
+  const P2 = {}; const F = x => { P2[x] ??= x; return P2[x] === x ? x : (P2[x] = F(P2[x])); }; const U = (a, b) => { P2[F(a)] = F(b); };
+  const nombres = [], ocup = {};
+  for (const p of PARTS) {
+    if (p.step > n || abre.has(p.id)) continue;
+    if (p.type === 'wire') {
+      p.pts.forEach(h => { if (isHole(h)) ocup[nombreH(h)] = p.id; });
+      if (p.sw) continue;
+      U(nodoP(p.pts[0]), nodoP(p.pts[1])); if (p.net) nombres.push([nodoP(p.pts[0]), p.net]); continue;
+    }
+    const ls = patas(p);
+    for (const l of ls) { ocup[nombreH(l.h)] = p.id; F(node(l.h)); if (l.net) nombres.push([node(l.h), l.net]); }
+    if (p.type === 'modulo') { const pn = {}; for (const l of ls) (pn[l.keys[0]] ??= []).push(node(l.h)); for (const v of Object.values(pn)) for (let k = 1; k < v.length; k++) U(v[0], v[k]); }
+  }
+  for (const [a, b] of enlaces) U(nodoP(a), nodoP(b));
+  const nm = {}; for (const [x, r] of nombres) (nm[F(x)] ??= new Set()).add(r);
+  const porNombre = {}; for (const [x, st] of Object.entries(nm)) for (const r of st) (porNombre[r] ??= new Set()).add(x);
+  return { F, nm, porNombre, ocup };
+}
+function revisarPunto(h, quien) {
+  if (!h) { errs.push(`${quien}: falta el punto de conexión`); return false; }
+  if (isHole(h)) { revisarHueco(h, quien); return true; }
+  if (h.sal !== undefined) { if (h.sal < 1 || h.sal > NC) errs.push(`${quien}: salida en la columna ${h.sal}, fuera de la protoboard`); return true; }
+  if (h.fuente !== undefined) { if (!(CONFIG.fuente?.bornes || []).some(b => b.riel === h.fuente && (b.tab || 1) === (h.tab || 1))) errs.push(`${quien}: la fuente no tiene borne ${h.fuente}`); return true; }
+  errs.push(`${quien}: punto desconocido ${JSON.stringify(h)}`); return false;
+}
+let nMed = 0;
+STEPS.forEach((st, i) => {
+  if (!st.med) return; nMed++;
+  const n = i + 1, M = st.med, pre = `paso ${n} «${st.t}»`, insts = M.instrumentos || [];
+  if (st.test) errs.push(`${pre}: un paso no puede ser a la vez prueba (test) y medición (med)`);
+  const abre = new Set(M.abre || []);
+  for (const a of abre) { const q = PARTS.find(p => p.id === a); if (!q) errs.push(`${pre}: abre «${a}», que no es una pieza`); else if (q.step > n) errs.push(`${pre}: abre ${a}, que se monta después (paso ${q.step})`); }
+  const vistos = new Set();
+  for (const t of insts) {
+    if (!t.id || vistos.has(t.id)) errs.push(`${pre}: cada instrumento necesita un id único`); vistos.add(t.id);
+    if (!['multimetro', 'osciloscopio'].includes(t.tipo)) errs.push(`${pre}: ${t.id}: tipo «${t.tipo}» desconocido (multimetro u osciloscopio)`);
+    if (t.tipo === 'multimetro' && !['V', 'A', 'V~', 'A~', 'Ω'].includes(t.funcion)) errs.push(`${pre}: ${t.id}: funcion debe ser V, A, V~, A~ u Ω`);
+  }
+  const amps = insts.filter(t => t.tipo === 'multimetro' && /^A/.test(t.funcion || ''));
+  const base = conectividad(n, new Set(), []), abierto = conectividad(n, abre, []);
+  // amperímetro: en serie, en el lugar exacto de lo que se retiró
+  for (const t of amps) {
+    if (!revisarPunto(t.rojo, `${pre}: ${t.id} rojo`) | !revisarPunto(t.negro, `${pre}: ${t.id} negro`)) continue;
+    if (!abre.size) { errs.push(`${pre}: el amperímetro ${t.id} va en serie: declara en med.abre la pieza o el cable que retiras para intercalarlo (sin abrir el circuito quedaría en paralelo)`); continue; }
+    const a = abierto.F(nodoP(t.rojo)), b = abierto.F(nodoP(t.negro));
+    if (a === b) errs.push(`${pre}: las dos puntas de ${t.id} quedan en el mismo nodo: el amperímetro no mediría nada`);
+    const ok = [...abre].some(id => { const q = PARTS.find(p => p.id === id); if (!q) return false; const e = extremos(q).map(h => abierto.F(nodoP(h))); return e.includes(a) && e.includes(b) && a !== b; });
+    if (!ok) errs.push(`${pre}: ${t.id} no ocupa el lugar de lo que se retiró: sus puntas deben ir a los dos lados del corte (${[...abre].join(', ')})`);
+    for (const h of [t.rojo, t.negro]) if (isHole(h) && abierto.ocup[nombreH(h)]) errs.push(`${pre}: la punta de ${t.id} va a ${nombreH(h)}, ocupado por ${abierto.ocup[nombreH(h)]}; usa un hueco libre del mismo nodo`);
+  }
+  const conAmp = conectividad(n, abre, amps.map(t => [t.rojo, t.negro]));
+  // el circuito con los amperímetros debe ser el mismo que sin abrir
+  for (const [r, s2] of Object.entries(conAmp.porNombre)) if (s2.size > 1 && (base.porNombre[r] || new Set()).size <= 1) errs.push(`${pre}: la red ${r} queda abierta y ningún amperímetro la cierra`);
+  for (const s2 of Object.values(conAmp.nm)) if (s2.size > 1 && ![...Object.values(base.nm)].some(b => [...s2].every(r => b.has(r)))) errs.push(`${pre}: las redes ${[...s2].join(' y ')} quedan unidas a través de un amperímetro (cortocircuito)`);
+  const nombreDe = h => [...(conAmp.nm[conAmp.F(nodoP(h))] || [])];
+  const revisarNodo = (h, esperado, quien) => {
+    const got = nombreDe(h);
+    if (!esperado) { avisos.push(`${quien}: sin nodo declarado; la punta toca ${got.join('/') || 'un nodo sin nombre'}`); return; }
+    if (got.length && !got.includes(esperado)) errs.push(`${quien}: la punta en ${nombreH(h)} toca la red ${got.join('/')}, no ${esperado}`);
+    if (!got.length && conAmp.porNombre[esperado]) errs.push(`${quien}: la punta en ${nombreH(h)} queda en un nodo sin conexión, no en ${esperado}`);
+  };
+  const puntas = {};
+  const registrar = (h, quien) => { if (!isHole(h)) return; const k = nombreH(h); if (puntas[k]) errs.push(`${pre}: ${puntas[k]} y ${quien} en el mismo hueco ${k}`); puntas[k] = quien;
+    if (base.ocup[k] && !abre.has(base.ocup[k]) && !amps.some(t => t.rojo === h || t.negro === h)) avisos.push(`${pre}: ${quien} va a ${k}, donde ya está ${base.ocup[k]}: la punta toca su pata; si prefieres, usa un hueco libre de la misma columna`); };
+  for (const t of insts) {
+    if (t.tipo === 'multimetro') {
+      if (!amps.includes(t)) { if (!revisarPunto(t.rojo, `${pre}: ${t.id} rojo`) | !revisarPunto(t.negro, `${pre}: ${t.id} negro`)) continue; }
+      const [nr, nk] = t.nodos || [];
+      if (!amps.includes(t)) { revisarNodo(t.rojo, nr, `${pre}: ${t.id} (rojo)`); revisarNodo(t.negro, nk, `${pre}: ${t.id} (negro)`);
+        if (conAmp.F(nodoP(t.rojo)) === conAmp.F(nodoP(t.negro))) avisos.push(`${pre}: las dos puntas de ${t.id} están en el mismo nodo: medirá 0`); }
+      else for (const [h, e, c] of [[t.rojo, nr, 'rojo'], [t.negro, nk, 'negro']]) if (e) {   // cada lado del corte, antes de cerrarlo con el amperímetro
+        const got = [...(abierto.nm[abierto.F(nodoP(h))] || [])];
+        if (got.length && !got.includes(e)) errs.push(`${pre}: ${t.id} (${c}) queda en la red ${got.join('/')}, no ${e}`);
+        if (!got.length && abierto.porNombre[e]) errs.push(`${pre}: ${t.id} (${c}) queda en un nodo sin nombre, no en ${e}`); }
+      registrar(t.rojo, `${t.id} rojo`); registrar(t.negro, `${t.id} negro`);
+    } else if (t.tipo === 'osciloscopio') {
+      if (!(t.canales || []).length) errs.push(`${pre}: ${t.id} sin canales`);
+      const tierras = new Set();
+      for (const c of t.canales || []) {
+        const q = `${pre}: ${t.id} CH${c.ch}`;
+        if (!revisarPunto(c.punta, q + ' punta')) continue;
+        revisarNodo(c.punta, (c.nodos || [])[0], q + ' (punta)'); registrar(c.punta, `${t.id} CH${c.ch}`);
+        if (!c.tierra) { avisos.push(`${q}: sin pinza de tierra; el canal usa la tierra de otro canal`); continue; }
+        if (!revisarPunto(c.tierra, q + ' tierra')) continue;
+        registrar(c.tierra, `${t.id} CH${c.ch} tierra`);
+        const g = nombreDe(c.tierra); tierras.add(conAmp.F(nodoP(c.tierra)));
+        if (!t.aislado && !c.aislado && !g.includes(TIERRA)) errs.push(`${q}: la pinza de tierra va a ${g.join('/') || 'un nodo sin nombre'}. La tierra del osciloscopio está unida a la tierra de la red eléctrica: fuera de ${TIERRA} cortocircuita ese nodo. Pon la pinza en ${TIERRA} y usa MATH (CH1 − CH2) para medir entre dos nodos`);
+      }
+      if (tierras.size > 1) errs.push(`${pre}: ${t.id}: las pinzas de tierra de sus canales están en nodos distintos; dentro del osciloscopio están unidas`);
+      for (const [id2, tr] of (M.estados || []).flatMap(E => Object.entries((E.trazas || {})))) if (id2 === t.id) for (const [ch, pts] of Object.entries(tr)) {
+        if (ch !== 'm' && !(t.canales || []).some(c => String(c.ch) === ch)) errs.push(`${pre}: traza del canal ${ch}, que ${t.id} no tiene`);
+        if (ch === 'm' && !t.math) errs.push(`${pre}: traza MATH sin t.math`);
+        if (!Array.isArray(pts) || pts.some(q => !Array.isArray(q) || q.length !== 2 || q[0] < 0 || q[0] > 10)) errs.push(`${pre}: la traza ${t.id}/${ch} debe ser [[t, v], …] con t entre 0 y 10 divisiones`);
+      }
+    }
+  }
+  const ids2 = new Set([...insts.map(t => t.id), ...(M.extra || []).map(e => e[1])]);
+  for (const E of M.estados || []) for (const k of Object.keys(E.lecturas || {})) if (!ids2.has(k)) avisos.push(`${pre}: estado ${E.id}: lectura «${k}» que no es un instrumento ni está en med.extra`);
+  if (!(M.estados || []).length) avisos.push(`${pre}: sin estados: los instrumentos no muestran lecturas`);
+});
+
 // 2) comparación con el esquema
 let resumen = '';
 if (jsonPath) {
@@ -166,7 +278,7 @@ if (jsonPath) {
   resumen = `${Object.keys(redes).length} redes del esquema comparadas`;
 }
 
-console.log(`${PARTS.length} piezas y cables, ${Object.keys(usados).length} huecos usados${resumen ? ', ' + resumen : ''}`);
+console.log(`${PARTS.length} piezas y cables, ${Object.keys(usados).length} huecos usados${resumen ? ', ' + resumen : ''}${nMed ? `, ${nMed} pasos de medición revisados` : ''}`);
 avisos.forEach(a => console.log('AVISO: ' + a));
 if (errs.length) { console.log('ERRORES:\n  ' + errs.join('\n  ')); process.exit(1); }
 console.log('OK: sin huecos repetidos y todas las redes coinciden');
