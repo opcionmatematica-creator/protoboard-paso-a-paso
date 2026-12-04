@@ -107,8 +107,6 @@ Lee `references/disposicion.md` antes de colocar nada: geometría, tamaños de c
 
    Usa valores simulados (con el simulador que tenga el usuario) o calculados, y di de dónde salen. No inventes lecturas.
 
-7. Si la práctica pide **medir** (corriente, voltajes de diseño, señales, tablas de datos), añade pasos de medición (`med`) después del montaje: multímetro, osciloscopio y lectura de la fuente dibujados sobre la protoboard, con las puntas en huecos exactos y las lecturas esperadas por condición. Lee `references/mediciones.md`. El amperímetro siempre en serie (con `abre`), el voltímetro en paralelo y la pinza del osciloscopio en GND; el verificador lo comprueba.
-
 ### 5. Verifica (obligatorio)
 
 ```bash
@@ -122,14 +120,13 @@ Comprueba:
 - que cada conexión a un riel caiga en un hueco que existe;
 - que la separación entre filas de cada placa coincida con la real (`separacion`);
 - la coherencia de los nombres de red;
-- que la protoboard tenga exactamente las mismas conexiones que el esquema;
-- en los pasos de medición: amperímetro en serie en el lugar de lo retirado, cada punta en su red y pinzas del osciloscopio en GND.
+- que la protoboard tenga exactamente las mismas conexiones que el esquema.
 
 Corrige hasta que diga `OK`. Los pines del esquema sin pieza física (fuente, generador de señal, motor fuera de la protoboard, Arduino Uno) se declaran en `CONFIG.externos` con el hueco donde se conectan. Los avisos de patas que el esquema no tiene (por ejemplo, la tercera pata de un potenciómetro usado como resistencia variable) se aceptan si son intencionales; explícalos en el informe. No entregues una página que no haya pasado la verificación.
 
 ### 6. Revisa una vez y entrega
 
-Sirve la carpeta con `python3 -m http.server 8765 --bind 127.0.0.1`, porque los navegadores automatizados suelen bloquear `file://`. Toma **una** captura del último paso con «Mostrar todas las etiquetas» activado. Busca cuerpos solapados, cables que pasan sobre la pata de otra pieza y etiquetas ilegibles. Comprueba en una ventana estrecha que el botón **Ampliar / Reducir** quede visible al recorrer el tablero y que puedas llegar a los extremos horizontal y vertical en ambas vistas. Corrige lo que veas y apaga el servidor. Después:
+Sirve la carpeta con `python3 -m http.server 8765 --bind 127.0.0.1`, porque los navegadores automatizados suelen bloquear `file://`. Toma **una** captura del último paso con «Mostrar todas las etiquetas» activado; `montaje.html#paso=N&etiquetas=1&captura=1` abre ese paso y deja solo el tablero. Busca cuerpos solapados, cables que pasan sobre la pata de otra pieza y etiquetas ilegibles. Comprueba en una ventana estrecha que el botón **Ampliar / Reducir** quede visible al recorrer el tablero y que puedas llegar a los extremos horizontal y vertical en ambas vistas. Corrige lo que veas y apaga el servidor. Después:
 
 - si hay herramienta Artifact, publica la página (es privada por defecto) y da el enlace;
 - si no, da la ruta del archivo: se abre con doble clic en cualquier navegador.
@@ -155,6 +152,4 @@ En pocas líneas:
 - `references/formato.md`: campos de CONFIG, PARTS y STEPS.
 - `references/disposicion.md`: reglas de disposición y geometría.
 - `references/pinouts.md`: pinouts físicos comunes, LEDs, códigos de condensadores y numeración de KiCad.
-- `references/mediciones.md`: pasos `med` (multímetro, osciloscopio, fuente), sus comprobaciones y el enlace directo `#paso=…&estado=…&captura=1` para capturas.
-- `assets/ejemplo_mediciones_puente_h.html`: puente H con cuatro pasos de medición verificados.
 - `references/microcontroladores.md`: investigación obligatoria de placas, vistas realista y de bloque, y datos verificados de Nano, Pico, ESP32, NodeMCU, D1 mini, ATmega328P y ATtiny85.

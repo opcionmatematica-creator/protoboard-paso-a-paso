@@ -201,10 +201,6 @@ Si el montaje necesita un programa, ponlo en el `extra` de un paso dentro de `<p
 - La tabla de conexiones del paso se genera sola con las piezas de ese paso.
 - El primer paso suele ser «Orienta la protoboard», sin piezas: notación de huecos y uso de cada riel.
 
-## Pasos de medición
-
-Un paso con `med:{abre, instrumentos, estados, extra, nota, alerta}` dibuja multímetros, osciloscopio y la lectura de la fuente sobre el montaje. Formato completo y comprobaciones en `references/mediciones.md`. `CONFIG.tierraRed` (por defecto `'GND'`) es la red donde puede ir la pinza de tierra del osciloscopio.
-
 ## Prueba interactiva
 
 ```js

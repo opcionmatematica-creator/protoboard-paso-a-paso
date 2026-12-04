@@ -169,28 +169,18 @@ aside{display:grid;gap:14px;min-width:0}
 .flujo-btn{font:600 14px var(--f-body);padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;margin:0 0 12px}
 .flujo-btn[aria-pressed="true"]{background:#00a6d6;border-color:#00a6d6;color:#fff}
 .flujo-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* mediciones: instrumentos, puntas y piezas retiradas */
-.inst{display:none;cursor:pointer} .inst.on{display:inline}
-.inst:hover,.inst:focus-visible{filter:drop-shadow(0 0 2.5px #e0157a)} .inst:focus{outline:none}
-.part.retirada{opacity:.16;pointer-events:none}
-.ring-ret{fill:none;stroke:#b3261e;stroke-width:1.8;stroke-dasharray:3 3}
-.ring-punta{fill:none;stroke:#e0157a;stroke-width:1.6;animation:pulse 1.2s ease-in-out infinite}
-.medtab td,.medtab th{white-space:nowrap}
-.retiro{background:var(--warn-soft);border-radius:10px;padding:10px 14px;font-size:14px;margin:0 0 12px}
-.retiro b{color:var(--warn)}
-.chip.med .n::after{content:' ⚲';color:var(--accent)}
 .tab-lab{font-size:11px;font-weight:600;letter-spacing:.08em;fill:var(--muted)}
 .part.active{filter:drop-shadow(0 0 3px #00c2ff) drop-shadow(0 0 1px #00c2ff)}
 .flow{fill:none;stroke:#00c2ff;stroke-width:3;stroke-dasharray:5 9;stroke-linecap:round;stroke-linejoin:round;animation:flow .55s linear infinite}
 @keyframes flow{to{stroke-dashoffset:-14}}
 .lcd{fill:#20262c} .lit .lcd{fill:#173b22}
-.lcd-t{fill:#3a4249;font-size:10px;font-weight:600} .lit .lcd-t{fill:#7dff9e} .lit .lcd-t.cc{fill:#ffb14a}
+.lcd-t{fill:#3a4249;font-size:10px;font-weight:600} .lit .lcd-t{fill:#7dff9e}
+@media (prefers-reduced-motion: reduce){.part.anim .drop,.part.anim .wp,.part.anim .pin,.ring,.flow{animation:none}}
 /* modo captura (#captura=1): solo la protoboard, para imágenes de videos o informes */
 .captura header,.captura .toolbar,.captura .board-help,.captura .info,.captura .ficha{display:none!important}
 .captura body{background:#fff}.captura .wrap{max-width:none;padding:0}.captura .stage{border-radius:0;padding:0}
 .captura .board-wrap{max-height:none!important;overflow:visible;border:0}.captura .board-area{width:100%!important}
-.captura .ring,.captura .ring-punta{animation:none}
-@media (prefers-reduced-motion: reduce){.part.anim .drop,.part.anim .wp,.part.anim .pin,.ring,.flow{animation:none}}
+.captura .ring{animation:none}
 </style>
 
 <div class="wrap">
@@ -335,19 +325,7 @@ const svg=document.getElementById('bb');
 const NS='http://www.w3.org/2000/svg';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const VBW=BX+BW+64;
-// ---------- mediciones: geometría de los instrumentos (multímetro y osciloscopio) ----------
-const INST_TAM={multimetro:[124,182],osciloscopio:[276,182]};
-const MEDS=STEPS.map((s,i)=>s.med?{n:i+1,M:s.med}:null).filter(Boolean);
-const INST_ABAJO_Y=(CONFIG.entradas?476:444)+dyB(NB),INST_ARRIBA_FIN=CONFIG.salidas?-6:80;
-function instCaja(t){ // caja del instrumento: centrado en la columna t.x, debajo de la protoboard (o arriba con lado:'arriba')
-  const [w,h]=INST_TAM[t.tipo]||INST_TAM.multimetro,arriba=t.lado==='arriba';
-  const x=Math.max(4,Math.min(VBW-w-4,cx(t.x??Math.round(NC/2))-w/2));
-  return {x,y:arriba?INST_ARRIBA_FIN-h:INST_ABAJO_Y,w,h,arriba};
-}
-const hayArriba=MEDS.some(m=>(m.M.instrumentos||[]).some(t=>t.lado==='arriba'));
-const hayAbajo=MEDS.some(m=>(m.M.instrumentos||[]).some(t=>t.lado!=='arriba'));
-const VY0=hayArriba?INST_ARRIBA_FIN-INST_TAM.multimetro[1]-14:(CONFIG.salidas?0:66);   // sin salidas/entradas no se deja espacio vacío
-const VYH=(hayAbajo?INST_ABAJO_Y+INST_TAM.multimetro[1]+12:478+dyB(NB)-(CONFIG.entradas?0:34))-VY0;
+const VY0=CONFIG.salidas?0:66,VYH=478+dyB(NB)-VY0-(CONFIG.entradas?0:34);   // sin salidas/entradas no se deja espacio vacío
 svg.setAttribute('viewBox',`0 ${VY0} ${VBW} ${VYH}`);
 function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;return `rgb(${Math.round(r*(1-k))},${Math.round(g*(1-k))},${Math.round(b*(1-k))})`}
 
@@ -377,7 +355,7 @@ function supplySVG(){
   const yMax=Math.max(430,...(F.bornes||[]).map(b=>ROW[b.riel]+dyB(b.tab)+30));
   let s=`<g id="psu"><rect x="6" y="94" width="76" height="${yMax-94}" rx="7" fill="#2b3139" stroke="#1a1e23"/>
   <text x="44" y="${yMax-10}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#d9dee4">FUENTE DC</text>`;
-  (F.lcd||[]).forEach((l,i)=>{const y=150+i*150;s+=`<rect class="lcd" x="13" y="${y}" width="62" height="40" rx="3"/><text class="lcd-t" data-lcd="${i}-0" x="44" y="${y+16}" text-anchor="middle">${l[0]}</text><text class="lcd-t" data-lcd="${i}-1" x="44" y="${y+31}" text-anchor="middle">${l[1]||''}</text>`});
+  (F.lcd||[]).forEach((l,i)=>{const y=150+i*150;s+=`<rect class="lcd" x="13" y="${y}" width="62" height="40" rx="3"/><text class="lcd-t" x="44" y="${y+16}" text-anchor="middle">${l[0]}</text><text class="lcd-t" x="44" y="${y+31}" text-anchor="middle">${l[1]||''}</text>`});
   for(const b of F.bornes||[]){const y=ROW[b.riel]+dyB(b.tab),red=b.color==='red';
     s+=`<text x="14" y="${y+3}" font-size="9" fill="#d9dee4">${b.txt}</text><circle cx="${JACK_X}" cy="${y}" r="6" fill="${red?'#b51e2b':'#16181b'}" stroke="${red?'#5b0d14':'#000'}" stroke-width="1.5"/><circle cx="${JACK_X}" cy="${y}" r="2.2" fill="#000"/>`}
   return s+'</g>';
@@ -654,7 +632,7 @@ function cerrarFicha(){
   PARTS.forEach(q=>q.el&&q.el.classList.remove('sel'));
 }
 svg.innerHTML=`<defs><filter id="sh" x="-30%" y="-40%" width="160%" height="180%"><feDropShadow dx=".8" dy="1.5" stdDeviation="1" flood-opacity=".33"/></filter><filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter></defs>`
- +Array.from({length:NB},(_,i)=>boardSVG(i+1)).join('')+supplySVG()+`<g id="L1"></g><g id="L2"></g><g id="L3"></g><g id="flowL"></g>`+decorSVG()+`<g id="rings"></g><g id="medL"></g><g id="selL"></g><g id="tags"></g>`;
+ +Array.from({length:NB},(_,i)=>boardSVG(i+1)).join('')+supplySVG()+`<g id="L1"></g><g id="L2"></g><g id="L3"></g><g id="flowL"></g>`+decorSVG()+`<g id="rings"></g><g id="selL"></g><g id="tags"></g>`;
 const LAY={1:svg.querySelector('#L1'),2:svg.querySelector('#L2'),3:svg.querySelector('#L3')};
 const tagsL=svg.querySelector('#tags'),ringsL=svg.querySelector('#rings'),flowL=svg.querySelector('#flowL'),selL=svg.querySelector('#selL');
 for(const p of PARTS){
@@ -666,141 +644,6 @@ for(const p of PARTS){
   if(p.ref){const t=document.createElementNS(NS,'g');t.setAttribute('class','tag');t.innerHTML=tagSVG(p);tagsL.appendChild(t);p.tag=t}
 }
 const byId=Object.fromEntries(PARTS.map(p=>[p.id,p]));
-
-// ---------- mediciones: multímetro, osciloscopio y lectura de la fuente sobre la protoboard ----------
-const medL=svg.querySelector('#medL');
-const CANAL_COL={1:'#f2c230',2:'#22c3e6',3:'#ff5d8f',4:'#4fd16a',m:'#c86bff'};
-const FUNC_TXT={V:'V⎓',A:'A⎓','V~':'V~','A~':'A~','Ω':'Ω'};
-function numUnidad(t){const m=/(-?[\d.,]+)\s*(m|µ|u|k)?/.exec(String(t||''));if(!m)return 1;return parseFloat(m[1].replace(',','.'))*({m:1e-3,'µ':1e-6,u:1e-6,k:1e3}[m[2]]||1)}
-function borneRojo(t){if(t.borne)return t.borne;return /^A/.test(t.funcion)?(numUnidad(t.rango)>=1?'10A':'mA'):'VΩ'}
-function descInst(t){return t.tipo==='osciloscopio'?`${(t.canales||[]).map(c=>`CH${c.ch} ${c.vdiv||''}/div ${c.acople||'DC'}`).join(' · ')} · ${t.tdiv||''}/div`:`${FUNC_TXT[t.funcion]||t.funcion||''} · rango ${t.rango||'auto'}`}
-function puntasDe(t){
-  if(t.tipo==='osciloscopio') return (t.canales||[]).flatMap(c=>[[`CH${c.ch} · punta`,c.punta,(c.nodos||[])[0]],[`CH${c.ch} · pinza de tierra`,c.tierra,(c.nodos||[])[1]||CONFIG.tierraRed||'GND']]);
-  return [[`Rojo · borne ${borneRojo(t)}`,t.rojo,(t.nodos||[])[0]],['Negro · borne COM',t.negro,(t.nodos||[])[1]]];
-}
-function lcdTxt(v){return v===undefined||v===null||/^(medir|—|-)$/i.test(String(v).trim())?'- - - -':String(v)}
-function cablePunta(Q,J,col,etq){ // punta de prueba: metal, mango y cable curvo hasta el borne J del instrumento
-  // en un borne de salida (Q.lado = ±1) la punta sale de lado para no tapar el rótulo del borne
-  const sy=Math.sign(J.y-Q.y)||1,sx=Q.lado?Q.lado*2.6:Math.sign(J.x-Q.x)*.3,n=Math.hypot(sx,1),dx=sx/n,dy=sy/n;
-  const a={x:Q.x+dx*7,y:Q.y+dy*7},b={x:Q.x+dx*30,y:Q.y+dy*30};
-  const d=`M${b.x} ${b.y} C${b.x+dx*70} ${b.y+dy*70} ${J.x} ${J.y-sy*70} ${J.x} ${J.y}`;
-  return {b,s:`<path d="${d}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linecap="round"/>
-   <line x1="${Q.x}" y1="${Q.y}" x2="${a.x}" y2="${a.y}" stroke="#c9ced4" stroke-width="2.4" stroke-linecap="round"/>
-   <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${col}" stroke-width="7.5" stroke-linecap="round"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/>
-   <circle cx="${Q.x}" cy="${Q.y}" r="3.2" fill="#e9ecef" stroke="#555" stroke-width=".8"/>
-   ${etq?(()=>{const w=etq.length*5.6+8,ex=dx<-.2?b.x-6-w:b.x+6;return `<rect x="${ex}" y="${b.y-7}" width="${w}" height="13" rx="3" fill="#132030" opacity=".9"/><text x="${ex+4}" y="${b.y+2.6}" font-size="8.5" font-weight="700" fill="#fff">${etq}</text>`})():''}`};
-}
-function pinzaTierra(Q,B){ // pinza cocodrilo de la tierra del osciloscopio, con su cable hasta la punta B
-  const d=`M${Q.x} ${Q.y} C${Q.x} ${Q.y+(B.y>Q.y?40:-40)} ${B.x} ${B.y} ${B.x} ${B.y}`;
-  return `<path d="${d}" fill="none" stroke="#202124" stroke-width="2.2"/><g transform="translate(${Q.x} ${Q.y})"><rect x="-5" y="-11" width="10" height="17" rx="2" fill="#202124"/><path d="M-5 -11 L0 -15 L5 -11" fill="#202124"/><path d="M-3 -6 h6 M-3 -2 h6" stroke="#666" stroke-width="1"/><circle r="2.6" fill="#c9ced4"/></g>`;
-}
-function multimetroSVG(t,k){
-  const {x,y,w,h,arriba}=k,jy=arriba?y+h-22:y+22,ly=arriba?y+14:y+40,dyc=arriba?y+104:y+128,mx=x+w/2,rojo=borneRojo(t);
-  let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#f2c230" stroke="#b8901c" stroke-width="1.5"/><rect x="${x+7}" y="${y+7}" width="${w-14}" height="${h-14}" rx="9" fill="#2b3139"/>`;
-  s+=`<rect x="${x+13}" y="${ly}" width="${w-26}" height="44" rx="4" fill="#c7d6b0" stroke="#7d8c66"/><text x="${x+18}" y="${ly+11}" font-size="7.5" font-weight="700" fill="#38452a">${FUNC_TXT[t.funcion]||''} ${t.rango||''}</text>`;
-  s+=`<text data-dmm="1" x="${x+w-18}" y="${ly+35}" text-anchor="end" font-size="18" font-weight="700" fill="#17210f">- - - -</text>`;
-  const pos=[['OFF',-110],['V⎓',-62],['V~',-24],['Ω',14],['A⎓',52],['A~',92]];
-  s+=`<circle cx="${mx}" cy="${dyc}" r="17" fill="#4b525b" stroke="#16191d" stroke-width="1.5"/>`;
-  for(const [L,ang] of pos){const r=ang*Math.PI/180,on=L===(FUNC_TXT[t.funcion]||'');s+=`<text x="${mx+Math.sin(r)*29}" y="${dyc-Math.cos(r)*29+3}" text-anchor="middle" font-size="${on?8.5:7}" font-weight="700" fill="${on?'#f2c230':'#aeb5bd'}">${L}</text>`}
-  const ang=((pos.find(p=>p[0]===(FUNC_TXT[t.funcion]||''))||pos[0])[1])*Math.PI/180;
-  s+=`<line x1="${mx}" y1="${dyc}" x2="${mx+Math.sin(ang)*15}" y2="${dyc-Math.cos(ang)*15}" stroke="#f2c230" stroke-width="3.5" stroke-linecap="round"/>`;
-  const bornes=['10A','mA','COM','VΩ'],J={};
-  bornes.forEach((B,i)=>{const bx=x+21+i*27.3,act=B==='COM'||B===rojo,neg=B==='COM';J[B]={x:bx,y:jy};
-    s+=`<circle cx="${bx}" cy="${jy}" r="7" fill="${neg?'#16181b':'#b51e2b'}" stroke="${act?'#fff':'#000'}" stroke-width="${act?1.6:1}"/><circle cx="${bx}" cy="${jy}" r="2.6" fill="#000"/><text x="${bx}" y="${arriba?jy-11:jy+17}" text-anchor="middle" font-size="7" font-weight="700" fill="#e5e9ee">${B}</text>`});
-  s+=`<text x="${mx}" y="${arriba?y+h-40:y+h-14}" text-anchor="middle" font-size="7" font-weight="700" fill="#aeb5bd" letter-spacing=".1em">${(t.nombre||'MULTÍMETRO').toUpperCase()}</text>`;
-  return {s,jR:J[rojo],jN:J.COM};
-}
-function osciloscopioSVG(t,k,uid){
-  const {x,y,w,h,arriba}=k,sx=x+10,sy=arriba?y+12:y+30,SW=200,SH=128;
-  let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#3a4048" stroke="#22272d" stroke-width="1.5"/>`;
-  s+=`<clipPath id="${uid}"><rect x="${sx}" y="${sy}" width="${SW}" height="${SH}"/></clipPath><rect x="${sx}" y="${sy}" width="${SW}" height="${SH}" fill="#0b1410" stroke="#11181c"/>`;
-  let g='';for(let i=1;i<10;i++)g+=`<line x1="${sx+i*20}" y1="${sy}" x2="${sx+i*20}" y2="${sy+SH}"/>`;for(let j=1;j<8;j++)g+=`<line x1="${sx}" y1="${sy+j*16}" x2="${sx+SW}" y2="${sy+j*16}"/>`;
-  s+=`<g stroke="#2c4234" stroke-width=".7">${g}</g><line x1="${sx}" y1="${sy+SH/2}" x2="${sx+SW}" y2="${sy+SH/2}" stroke="#3f5e4a" stroke-width=".9"/><line x1="${sx+SW/2}" y1="${sy}" x2="${sx+SW/2}" y2="${sy+SH}" stroke="#3f5e4a" stroke-width=".9"/>`;
-  s+=`<g data-osc="1" clip-path="url(#${uid})"></g><text data-osctxt="1" x="${sx+4}" y="${sy+10}" font-size="8" font-weight="600" fill="#e8f5ec"></text>`;
-  const rx=sx+SW+8;let ty=sy+10;
-  for(const c of (t.canales||[])){s+=`<text x="${rx}" y="${ty}" font-size="8" font-weight="700" fill="${CANAL_COL[c.ch]}">CH${c.ch} ${c.vdiv||''}</text><text x="${rx}" y="${ty+9}" font-size="7" fill="#c3cad1">${c.acople||'DC'}</text>`;ty+=24}
-  if(t.math) {s+=`<text x="${rx}" y="${ty}" font-size="8" font-weight="700" fill="${CANAL_COL.m}">MATH</text><text x="${rx}" y="${ty+9}" font-size="7" fill="#c3cad1">${t.math.txt||''} ${t.math.vdiv||''}</text>`;ty+=24}
-  s+=`<text x="${rx}" y="${ty}" font-size="8" font-weight="700" fill="#e8f5ec">${t.tdiv||''}/div</text>`;
-  const J={},jy=arriba?y+h-12:y+12;
-  (t.canales||[]).forEach((c,i)=>{const bx=x+40+i*58;J[c.ch]={x:bx,y:jy};s+=`<circle cx="${bx}" cy="${jy}" r="7" fill="#c9ced4" stroke="#6c727a"/><circle cx="${bx}" cy="${jy}" r="3" fill="#2b3139"/><text x="${bx+11}" y="${jy+3}" font-size="7.5" font-weight="700" fill="${CANAL_COL[c.ch]}">CH${c.ch}</text>`});
-  s+=`<text x="${x+w-10}" y="${arriba?y+h-8:y+h-8}" text-anchor="end" font-size="7" font-weight="700" fill="#aeb5bd" letter-spacing=".1em">${(t.nombre||'OSCILOSCOPIO').toUpperCase()}</text>`;
-  return {s,J,scr:{sx,sy,SW,SH}};
-}
-function trazasSVG(t,E,scr){
-  const tr=((E&&E.trazas)||{})[t.id]||{},cyS=scr.sy+scr.SH/2;let s='';
-  const conf=ch=>ch==='m'?(t.math||{}):((t.canales||[]).find(c=>String(c.ch)===String(ch))||{});
-  for(const c of [...(t.canales||[]),...(t.math?[{ch:'m',...t.math}]:[])]){const y0=cyS-(c.pos||0)*16;
-    s+=`<path d="M${scr.sx} ${y0-4} L${scr.sx+6} ${y0} L${scr.sx} ${y0+4}Z" fill="${CANAL_COL[c.ch]}"/>`}
-  for(const [ch,pts] of Object.entries(tr)){const c=conf(ch),vd=numUnidad(c.vdiv||'1 V')||1,y0=cyS-(c.pos||0)*16;
-    s+=`<path d="${pts.map(([tt,v],i)=>`${i?'L':'M'}${(scr.sx+tt*20).toFixed(1)} ${(y0-v/vd*16).toFixed(1)}`).join(' ')}" fill="none" stroke="${CANAL_COL[ch]}" stroke-width="1.8" stroke-linejoin="round"/>`}
-  return s;
-}
-const instEls=[];
-for(const {n,M} of MEDS){
-  const repetidos={};
-  const Qde=h=>{const q=hp(h),key=q.x+','+q.y,i=repetidos[key]=(repetidos[key]??-1)+1;
-    if(!Array.isArray(h)&&h.sal!==undefined){const L=i%2?1:-1;return {x:q.x+L*(10+12*Math.floor(i/2)),y:q.y+4,lado:L}}
-    return {x:q.x+(i?(i%2?7:-7)*Math.ceil(i/2):0),y:q.y}};
-  for(const t of M.instrumentos||[]){
-    const k=instCaja(t),g=document.createElementNS(NS,'g');g.setAttribute('class','inst');g.setAttribute('tabindex','0');g.setAttribute('role','button');
-    g.setAttribute('aria-label',`${t.nombre||t.id}: ${descInst(t)}`);
-    const ie={n,t,g,M};let html='';
-    if(t.tipo==='osciloscopio'){const o=osciloscopioSVG(t,k,`osc-${n}-${t.id}`);ie.scr=o.scr;html=o.s;
-      for(const c of t.canales||[]){const P=cablePunta(Qde(c.punta),o.J[c.ch],'#3b4048',`CH${c.ch}`);html+=P.s.replace('stroke="#3b4048" stroke-width="3.2"',`stroke="${CANAL_COL[c.ch]}" stroke-width="3.2"`)+(c.tierra?pinzaTierra(Qde(c.tierra),P.b):'')}}
-    else{const m=multimetroSVG(t,k);html=m.s+cablePunta(Qde(t.rojo),m.jR,'#d7263d',t.etiquetas===false?'':borneRojo(t)).s+cablePunta(Qde(t.negro),m.jN,'#202124',t.etiquetas===false?'':'COM').s}
-    g.innerHTML=html;
-    g.addEventListener('click',e=>{e.stopPropagation();fichaInst(t)});
-    g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fichaInst(t)}});
-    medL.appendChild(g);instEls.push(ie);
-  }
-}
-function fichaInst(t){
-  cerrarFicha();
-  const filas=puntasDe(t).map(([nom,h,nodo])=>`<tr><td>${nom}</td><td class="h">${h?hn(h):'—'}</td><td>${nn(nodo)||'—'}</td></tr>`).join('');
-  ficha.innerHTML=`<div class="ficha-h"><b>${t.nombre||t.id}</b><span>${descInst(t)}</span><span class="pill">${t.tipo||'multimetro'}</span><button class="x" type="button" aria-label="Cerrar">×</button></div>
-    ${t.info?`<p>${t.info}</p>`:''}<div class="tw"><table><tr><th>Cable</th><th>Hueco</th><th>Nodo</th></tr>${filas}</table></div>
-    ${/^A/.test(t.funcion||'')?'<p class="note">Amperímetro: va <b>en serie</b>, en el lugar de la pieza retirada. Nunca en paralelo con la fuente.</p>':''}`;
-  ficha.querySelector('.x').addEventListener('click',()=>{ficha.hidden=true});
-  ficha.hidden=false;
-}
-function ponLcd(L){
-  svg.querySelectorAll('[data-lcd]').forEach(el=>{const [i,j]=el.dataset.lcd.split('-'),v=((L||[])[i]||[])[j];el.textContent=v??'';el.classList.toggle('cc',/\bCC\b/.test(v||''))});
-}
-let medState=null;
-function setMed(id){
-  const M=STEPS[cur-1].med;if(!M)return;
-  const E=(M.estados||[]).find(e=>e.id===id)||(M.estados||[])[0]||{};medState=E.id;
-  aplicarEstado(E,true);
-  for(const ie of instEls) if(ie.n===cur){
-    const v=(E.lecturas||{})[ie.t.id];
-    if(ie.t.tipo==='osciloscopio'){ie.g.querySelector('[data-osc]').innerHTML=trazasSVG(ie.t,E,ie.scr);ie.g.querySelector('[data-osctxt]').textContent=v??''}
-    else{const el=ie.g.querySelector('[data-dmm]'),txt=lcdTxt(v);el.textContent=txt;el.setAttribute('font-size',Math.min(18,150/Math.max(6,txt.length)).toFixed(1))}
-  }
-  ponLcd(E.fuente||(CONFIG.fuente&&CONFIG.fuente.lcd));
-  updateMedCard();
-}
-function medCols(M){return (M.instrumentos||[]).map(t=>[t.nombre||t.id,t.id]).concat(M.extra||[])}
-function medHTML(M){
-  let h='';
-  const ret=(M.abre||[]).map(id=>byId[id]).filter(Boolean);
-  if(ret.length) h+=`<p class="retiro"><b>Abre el circuito:</b> retira ${ret.map(p=>`${nombrePieza(p)} (${(p.type==='wire'?wireEnds(p):holesOf(p)).map(hn).join(' – ')})`).join(' y ')}. En el dibujo queda transparente; el amperímetro ocupa su lugar.</p>`;
-  h+=`<div class="tblwrap"><table class="conn"><tr><th>Instrumento</th><th>Cables</th><th>Nodo</th></tr>${(M.instrumentos||[]).map(t=>{const ps=puntasDe(t);
-    return `<tr><td><b>${t.nombre||t.id}</b><br><span class="note">${descInst(t)}</span></td><td class="h">${ps.map(([nom,hh])=>`${nom}: ${hh?hn(hh):'—'}`).join('<br>')}</td><td>${ps.map(x=>nn(x[2])||'—').join('<br>')}</td></tr>`}).join('')}</table></div>`;
-  const es=M.estados||[];
-  if(es.length>1) h+=`<div class="seg" role="group" aria-label="Condiciones de medición">${es.map(e=>`<button type="button" data-ms="${e.id}">${e.boton}</button>`).join('')}</div>`;
-  h+=`<div class="reads">${medCols(M).map(([k,id])=>`<div class="read"><div class="k">${k}</div><div class="v" data-mr="${id}"></div></div>`).join('')}</div><p id="m-txt"></p>`;
-  if(es.length>1&&M.tabla!==false) h+=`<div class="tblwrap"><table class="conn medtab"><tr><th>${M.columna||'Condición'}</th>${medCols(M).map(([k])=>`<th>${k}</th>`).join('')}</tr>${es.map(e=>`<tr><td>${e.boton}</td>${medCols(M).map(([,id])=>`<td class="h">${(e.lecturas||{})[id]??'—'}</td>`).join('')}</tr>`).join('')}</table></div>`;
-  if(M.nota) h+=`<p class="note">${M.nota}</p>`;
-  if(M.alerta) h+=`<div class="alert">${M.alerta}</div>`;
-  return h;
-}
-function updateMedCard(){
-  const M=STEPS[cur-1].med;if(!M||!card.querySelector('#m-txt'))return;
-  const E=(M.estados||[]).find(e=>e.id===medState)||{};
-  card.querySelectorAll('[data-mr]').forEach(el=>{el.textContent=(E.lecturas||{})[el.dataset.mr]??'—'});
-  card.querySelector('#m-txt').innerHTML=E.texto||'';
-  card.querySelectorAll('[data-ms]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ms===medState)));
-}
 // ---------- vista de las placas: realista ⇄ bloque ----------
 if(PARTS.some(p=>p.type==='modulo')){
   const b=document.createElement('button');b.type='button';b.className='btn';b.id='vista-placas';
@@ -859,14 +702,12 @@ function renderCard(){
   if(ps.length) h+=`<div class="tblwrap"><table class="conn"><tr><th>Pieza</th><th>Huecos</th><th>Nodo</th></tr>${ps.map(p=>{const r=connRow(p);return `<tr><td>${r[0]}</td><td class="h">${r[1]}</td><td>${r[2]}</td></tr>`}).join('')}</table></div>`;
   if(s.extra) h+=s.extra;
   if(s.test&&T) h+=testHTML();
-  if(s.med) h+=medHTML(s.med);
   if(s.why) h+=`<div class="why"><span class="kicker">${CONFIG.notaTitulo||'Cómo funciona'}</span><p>${s.why}</p></div>`;
   card.innerHTML=h;
   if(s.test&&T){card.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setTest(b.dataset.s)));
     const fb=card.querySelector('.flujo-btn');
     if(fb) fb.addEventListener('click',()=>{verFlujo=!verFlujo;fb.setAttribute('aria-pressed',String(verFlujo));fb.textContent=`⚡ Corriente: ${verFlujo?'visible':'oculta'}`;dibujarFlujo()});
     updateTest()}
-  if(s.med) card.querySelectorAll('[data-ms]').forEach(b=>b.addEventListener('click',()=>setMed(b.dataset.ms)));
 }
 function testHTML(){
   return `<div class="seg" role="group" aria-label="Estados de prueba">${T.estados.map(e=>`<button type="button" data-s="${e.id}">${e.boton}</button>`).join('')}</div>
@@ -879,16 +720,12 @@ function dibujarFlujo(){flowL.innerHTML=verFlujo?flujoActual.map(f=>`<path class
 function setTest(id,visual=true){   // visual=false: solo deja los interruptores en reposo (pasos de montaje)
   if(!T) return;
   const E=T.estados.find(e=>e.id===id)||T.estados[0];testState=E.id;
-  aplicarEstado(E,visual);
-  updateTest();
-}
-function aplicarEstado(E,visual){ // estado de prueba o de medición (E null = reposo)
-  E=E||{};
-  // los cables "interruptor" (sw) vuelven a su destino de reposo salvo que el estado los mueva
+  // los cables "interruptor" (sw:true) vuelven a su destino de reposo salvo que el estado los mueva
   for(const p of PARTS) if(p.sw){p.pts=[p.pts[0],(E.sw&&E.sw[p.id])||p.swOff];p.el.innerHTML=renderPart(p)}
   PARTS.forEach(p=>{p.el.classList.toggle('active',visual&&(E.activos||[]).includes(p.id));p.el.classList.toggle('lit',visual&&(E.luces||[]).includes(p.id))});
   flujoActual=visual?(E.flujo||[]):[];dibujarFlujo();
   const st=svg.querySelector('#sal-txt');if(st&&CONFIG.salidas) st.textContent=E.salida||CONFIG.salidas.centro;
+  updateTest();
 }
 function updateTest(){
   const E=T&&T.estados.find(e=>e.id===testState);if(!E||!card.querySelector('#r-txt'))return;
@@ -900,33 +737,27 @@ function updateTest(){
 for(const p of PARTS) if(p.sw) p.swOff=p.pts[1];
 // ---------- pasos ----------
 const list=document.getElementById('steps');
-list.innerHTML=STEPS.map((s,i)=>`<li><button type="button" class="chip${s.med?' med':''}" data-i="${i+1}"><span class="n">${String(i+1).padStart(2,'0')}</span><span>${s.t}</span></button></li>`).join('');
+list.innerHTML=STEPS.map((s,i)=>`<li><button type="button" class="chip" data-i="${i+1}"><span class="n">${String(i+1).padStart(2,'0')}</span><span>${s.t}</span></button></li>`).join('');
 list.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{stop();go(+b.dataset.i)}));
 function go(n,animate=true){
   cerrarFicha();
   const prev=cur;cur=Math.max(1,Math.min(STEPS.length,n));
-  const sM=STEPS[cur-1].med;
-  if(T&&!sM&&(cur!==prev||!STEPS[cur-1].test||testState===null)) setTest(T.estados[0].id,!!STEPS[cur-1].test);
-  else if(!T&&!sM) aplicarEstado(null,false);
+  if(T&&(cur!==prev||!STEPS[cur-1].test||testState===null)) setTest(T.estados[0].id,!!STEPS[cur-1].test);
   svg.classList.toggle('testing',!!STEPS[cur-1].test);
   svg.classList.toggle('step1',cur===1);
   const now=[];
   PARTS.forEach(p=>{p.el.classList.remove('anim');p.el.classList.toggle('on',p.step<=cur);if(p.step===cur)now.push(p);
-    p.el.classList.toggle('retirada',!!(sM&&(sM.abre||[]).includes(p.id)));
     if(p.tag)p.tag.classList.toggle('on',p.step<=cur&&(labelsOn||p.step===cur))});
   const ds=svg.querySelector('#dec-sal');if(ds)ds.classList.toggle('on',cur>=CONFIG.salidas.paso);
   const di=svg.querySelector('#dec-in');if(di)di.classList.toggle('on',cur>=CONFIG.entradas.paso);
   const ps=svg.querySelector('#psu');if(ps)ps.classList.toggle('lit',cur>=(CONFIG.fuente.paso||99));
-  ringsL.innerHTML=now.flatMap(holesOf).map(h=>{const q=hp(h);return `<circle class="ring" cx="${q.x}" cy="${q.y}" r="6.5"/>`}).join('')
-    +(sM?(sM.abre||[]).map(id=>byId[id]).filter(Boolean).flatMap(p=>p.type==='wire'?wireEnds(p):holesOf(p)).map(h=>{const q=hp(h);return `<circle class="ring-ret" cx="${q.x}" cy="${q.y}" r="7"/>`}).join(''):'');
-  instEls.forEach(ie=>ie.g.classList.toggle('on',ie.n===cur));
+  ringsL.innerHTML=now.flatMap(holesOf).map(h=>{const q=hp(h);return `<circle class="ring" cx="${q.x}" cy="${q.y}" r="6.5"/>`}).join('');
   if(animate&&!reduce){void svg.getBoundingClientRect();now.forEach((p,i)=>{p.el.style.setProperty('--d',(i*.2)+'s');p.el.classList.add('anim')})}
   document.getElementById('counter').textContent=`Paso ${cur} / ${STEPS.length}`;
   document.getElementById('prev').disabled=cur===1;
   document.getElementById('next').disabled=cur===STEPS.length;
   list.querySelectorAll('.chip').forEach(b=>{const i=+b.dataset.i;b.classList.toggle('cur',i===cur);b.classList.toggle('done',i<cur);b.setAttribute('aria-current',i===cur?'step':'false')});
   renderCard();
-  if(sM) setMed(((sM.estados||[])[0]||{}).id); else ponLcd(CONFIG.fuente&&CONFIG.fuente.lcd);
 }
 const playBtn=document.getElementById('play');
 function stop(){if(timer){clearInterval(timer);timer=null}playBtn.textContent='▶ Reproducir'}
@@ -1009,6 +840,6 @@ document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('i
   if(Q.get('etiquetas')==='1'){document.getElementById('labels').checked=true;labelsOn=true}
   go(+Q.get('paso')||1,false);
   const e=Q.get('estado'),s=STEPS[cur-1];
-  if(e){if(s.med) setMed(e); else if(s.test&&T) setTest(e)}
+  if(e&&s.test&&T) setTest(e);
 })();
 </script>
