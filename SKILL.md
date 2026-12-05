@@ -76,7 +76,7 @@ Lee `references/disposicion.md` antes de colocar nada: geometría, tamaños de c
 - Un hueco, una pata.
 - **Cables siempre rectos**: un solo tramo horizontal o vertical. Las esquinas las hacen las columnas de la protoboard. El verificador rechaza curvas y diagonales.
 - **¿Una o dos protoboards?** Si el circuito no cabe con holgura, usa `tableros:2`. Divide por bloques, une GND y la alimentación entre las dos y pasa pocas señales.
-- **Placas de desarrollo**: tapan las columnas que ocupan, así que solo quedan libres las filas de fuera. Saca cada señal por un hueco libre de la columna del pin y llévala con un cable recto hasta una zona libre.
+- **DIP, operacionales, placas de desarrollo y adaptadores de relé**: saca la señal desde un hueco accesible de la tira del pin y cruza la canaleta en una columna libre. Consulta el ejemplo del HQ19F en `references/disposicion.md`.
 - **LEDs** con su resistencia en serie, calculada. **Electrolíticos** con el hueco del + dicho en el texto. **Cerámicos** con su código (`104`).
 - Código de colores (obligatorio): solo siete colores para los cables, con este reparto:
   - **Alimentación (2)**: **rojo** = VCC (+) y **negro** = tierra (GND). Solo para eso.
@@ -116,17 +116,17 @@ node scripts/verificar_protoboard.cjs montaje.html redes.json
 Comprueba:
 
 - que no haya huecos repetidos;
-- que los cables sean rectos;
+- que los cables sean rectos y que ningún cuerpo tape sus extremos ni su recorrido, incluidos los saltos entre tableros y las posiciones de prueba;
 - que cada conexión a un riel caiga en un hueco que existe;
 - que la separación entre filas de cada placa coincida con la real (`separacion`);
 - la coherencia de los nombres de red;
 - que la protoboard tenga exactamente las mismas conexiones que el esquema.
 
-Corrige hasta que diga `OK`. Los pines del esquema sin pieza física (fuente, generador de señal, motor fuera de la protoboard, Arduino Uno) se declaran en `CONFIG.externos` con el hueco donde se conectan. Los avisos de patas que el esquema no tiene (por ejemplo, la tercera pata de un potenciómetro usado como resistencia variable) se aceptan si son intencionales; explícalos en el informe. No entregues una página que no haya pasado la verificación.
+Si el verificador propone un desvío, actualiza los datos y los huecos que indica el texto del paso. Si faltan tiras accesibles, redistribuye las piezas. Corrige hasta que diga `OK`. Los pines del esquema sin pieza física (fuente, generador de señal, motor fuera de la protoboard, Arduino Uno) se declaran en `CONFIG.externos` con el hueco donde se conectan. Los avisos de patas que el esquema no tiene (por ejemplo, la tercera pata de un potenciómetro usado como resistencia variable) se aceptan si son intencionales; explícalos en el informe. No entregues una página que no haya pasado la verificación.
 
 ### 6. Revisa una vez y entrega
 
-Sirve la carpeta con `python3 -m http.server 8765 --bind 127.0.0.1`, porque los navegadores automatizados suelen bloquear `file://`. Toma **una** captura del último paso con «Mostrar todas las etiquetas» activado; `montaje.html#paso=N&etiquetas=1&captura=1` abre ese paso y deja solo el tablero. Busca cuerpos solapados, cables que pasan sobre la pata de otra pieza y etiquetas ilegibles. Comprueba en una ventana estrecha que el botón **Ampliar / Reducir** quede visible al recorrer el tablero y que puedas llegar a los extremos horizontal y vertical en ambas vistas. Corrige lo que veas y apaga el servidor. Después:
+Sirve la carpeta con `python3 -m http.server 8765 --bind 127.0.0.1`, porque los navegadores automatizados suelen bloquear `file://`. Toma una captura del último paso con «Mostrar todas las etiquetas» activado. Si corregiste un puente tapado, revisa también el paso en que se instala. `montaje.html#paso=N&etiquetas=1&captura=1` abre ese paso y deja solo el tablero. Busca cuerpos solapados, cables que pasan sobre la pata de otra pieza y etiquetas ilegibles. Comprueba en una ventana estrecha que el botón **Ampliar / Reducir** quede visible al recorrer el tablero y que puedas llegar a los extremos horizontal y vertical en ambas vistas. Corrige lo que veas y apaga el servidor. Después:
 
 - si hay herramienta Artifact, publica la página (es privada por defecto) y da el enlace;
 - si no, da la ruta del archivo: se abre con doble clic en cualquier navegador.

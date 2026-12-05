@@ -345,6 +345,22 @@ function moduloPines(p){
   const sup=ccw?d.der.slice():d.izq.slice().reverse(),inf=ccw?d.izq.slice():d.der.slice().reverse();
   return sup.map((nm,i)=>({name:nm,hole:[p.c+i,p.filas[0],p.tab]})).concat(inf.map((nm,i)=>({name:nm,hole:[p.c+i,p.filas[1],p.tab]})));
 }
+// CUERPOS-INICIO
+function dipCaja(p){
+  const dy=dyB(p.tab);
+  return {x0:cx(p.c)-9,x1:cx(p.c+p.n/2-1)+9,y0:ROW.e-5+dy,y1:ROW.f+5+dy};
+}
+function moduloCaja(p,real=true){ // contorno de la placa; en la vista realista suma lo que sobresale de los pines (extension, en pasos de 0,1")
+  const n=p.dibujo.izq.length,dy=dyB(p.tab),e=real?(p.extension||{}):{},izq=p.usbLado==='izq';
+  const eU=(e.usb||0)*P,eO=(e.opuesto||0)*P;
+  return {x0:cx(p.c)-P*.62-(izq?eU:eO),x1:cx(p.c+n-1)+P*.62+(izq?eO:eU),y0:ROW[p.filas[0]]+dy-P*.72,y1:ROW[p.filas[1]]+dy+P*.72};
+}
+function cuerpoJumper(p){
+  if(p.type==='dip') return dipCaja(p);
+  if(p.type==='modulo') return moduloCaja(p);
+  return null;
+}
+// CUERPOS-FIN
 // NUCLEO-FIN
 function hn(h){
   if(!Array.isArray(h)){if(h.fuente!==undefined) return 'borne de la fuente';
@@ -493,7 +509,7 @@ function renderPot(p){
   return s+`</g>`;
 }
 function renderDIP(p){
-  const h=p.n/2,dy=dyB(p.tab),x0=cx(p.c)-9,x1=cx(p.c+h-1)+9,y0=ROW.e-5+dy,y1=ROW.f+5+dy,ym=(y0+y1)/2;
+  const {x0,x1,y0,y1}=dipCaja(p),h=p.n/2,ym=(y0+y1)/2;
   let s=`<g class="drop" filter="url(#sh)"><rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="3" fill="#1d1e21"/><path d="M${x0} ${ym-7} A7 7 0 0 1 ${x0} ${ym+7}" fill="#3a3c41"/><circle cx="${cx(p.c)}" cy="${y1-11}" r="2.6" fill="#55585f"/>`;
   for(let i=1;i<=p.n;i++){const q=hp(dipHole(p,i));s+=`<rect x="${q.x-3}" y="${i<=h?y1-3:y0-1}" width="6" height="4" fill="#b8bcc2"/>`}
   s+=`<text x="${(x0+x1)/2}" y="${ym+4}" text-anchor="middle" font-size="10" font-weight="700" fill="#e8eaed">${p.val||''}</text>`;
@@ -513,11 +529,6 @@ function catPin(p,nm){ // categoría de un pin: la de p.categorias o, si no, por
   return 'otro';
 }
 function vistaDe(p){return p.vistaActual||p.vista||CONFIG.vistaPlacas||'realista'}
-function moduloCaja(p,real=true){ // contorno de la placa; en la vista realista suma lo que sobresale de los pines (extension, en pasos de 0,1")
-  const n=p.dibujo.izq.length,dy=dyB(p.tab),e=real?(p.extension||{}):{},izq=p.usbLado==='izq';
-  const eU=(e.usb||0)*P,eO=(e.opuesto||0)*P;
-  return {x0:cx(p.c)-P*.62-(izq?eU:eO),x1:cx(p.c+n-1)+P*.62+(izq?eO:eU),y0:ROW[p.filas[0]]+dy-P*.72,y1:ROW[p.filas[1]]+dy+P*.72};
-}
 function moduloRect(p,k,f){ // f en fracciones del diagrama de referencia: x a lo ancho (izq→der), y a lo largo (arriba→abajo)
   const W=k.x1-k.x0,H=k.y1-k.y0,u0=f.x,u1=f.x+(f.w||0),v0=f.y,v1=f.y+(f.h||0);
   return moduloGiroAntihorario(p)?{x:k.x0+v0*W,y:k.y1-u1*H,w:(v1-v0)*W,h:(u1-u0)*H}:{x:k.x1-v1*W,y:k.y0+u0*H,w:(v1-v0)*W,h:(u1-u0)*H};
