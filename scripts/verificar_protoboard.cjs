@@ -8,6 +8,7 @@
  Sin redes.json comprueba la coherencia interna:
    - ningún hueco tiene dos patas o cables,
    - todos los cables son rectos: un solo tramo horizontal o vertical (sin curvas ni diagonales),
+   - ningún jumper queda tapado por un DIP, un módulo o un adaptador de relé,
    - las piezas caen en una protoboard que existe (CONFIG.tableros),
    - cada conexión a un riel cae en un hueco que existe,
    - todas las patas con el mismo nombre de red quedan en el mismo nodo de la protoboard
@@ -25,6 +26,7 @@
  Sale con código 1 si encuentra errores.
 */
 const fs = require('fs');
+const path = require('path');
 const [html, jsonPath] = process.argv.slice(2);
 if (!html) { console.error('uso: node verificar_protoboard.cjs montaje.html [redes.json]'); process.exit(2); }
 const src = fs.readFileSync(html, 'utf8');
@@ -37,8 +39,13 @@ if (!src.includes('// NUCLEO-INICIO')) {
 }
 // geometría y patas: se toman del propio HTML (bloque NUCLEO de la plantilla), así nunca se desfasan
 const nucleo = src.split('// NUCLEO-INICIO')[1].split('// NUCLEO-FIN')[0].replace(/^[^\n]*\n/, '');
-const { CONFIG, PARTS, STEPS, railHole, NC, NB, hp: px, dipHole, moduloPines, FILA_IDX } =
-  new Function(blk + nucleo + ';return {CONFIG,PARTS,STEPS,railHole,NC,NB,hp,dipHole,moduloPines,FILA_IDX};')();
+// Los montajes anteriores ya tienen el mismo sistema de coordenadas en su NUCLEO.
+const geometria = nucleo.includes('// CUERPOS-INICIO') ? '' :
+  fs.readFileSync(path.join(__dirname, '../assets/plantilla.html'), 'utf8')
+    .split('// CUERPOS-INICIO')[1].split('// CUERPOS-FIN')[0];
+const { CONFIG, PARTS, STEPS, railHole, NC, NB, hp: px, dipHole, moduloPines, FILA_IDX, cuerpoJumper } =
+  new Function(blk + nucleo + geometria +
+    ';return {CONFIG,PARTS,STEPS,railHole,NC,NB,hp,dipHole,moduloPines,FILA_IDX,cuerpoJumper};')();
 const g0 = CONFIG.huecoRiel0 ?? 4;
 const nombreH = h => Array.isArray(h) ? (NB > 1 ? `P${h[2] || 1}·` : '') + h[0] + h[1] : JSON.stringify(h);
 const errs = [], avisos = [];
@@ -48,14 +55,19 @@ const node = h => (h[1].length > 1 ? 'RIEL' + h[1] : ('abcde'.includes(h[1]) ? '
 const par = {}; const f = x => { par[x] ??= x; return par[x] === x ? x : (par[x] = f(par[x])); };
 const unir = (a, b) => { par[f(a)] = f(b); };
 const usados = {};
-function usar(h, quien) {
+const rieles = ['T-', 'T+', 'B-', 'B+'];
+function validarHueco(h, quien) {
   if (!isHole(h)) return;
   const [c, r] = h;
-  if (!(r in { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1, h: 1, i: 1, j: 1, 'T-': 1, 'T+': 1, 'B-': 1, 'B+': 1 })) errs.push(`${quien}: fila desconocida ${r}`);
-  if (c < 1 || c > NC) errs.push(`${quien}: columna ${c} fuera de la protoboard (1–${NC})`);
+  if (!Object.hasOwn(FILA_IDX, r) && !rieles.includes(r)) errs.push(`${quien}: fila desconocida ${r}`);
+  if (!Number.isInteger(c) || c < 1 || c > NC) errs.push(`${quien}: columna ${c} fuera de la protoboard (1–${NC})`);
   const b = h[2] || 1;
-  if (b < 1 || b > NB) errs.push(`${quien}: protoboard ${b} no existe (CONFIG.tableros = ${NB})`);
-  if (r.length > 1 && !railHole(c)) errs.push(`${quien}: el riel no tiene hueco en la columna ${c} (huecoRiel0=${g0})`);
+  if (!Number.isInteger(b) || b < 1 || b > NB) errs.push(`${quien}: protoboard ${b} no existe (CONFIG.tableros = ${NB})`);
+  if (rieles.includes(r) && !railHole(c)) errs.push(`${quien}: el riel no tiene hueco en la columna ${c} (huecoRiel0=${g0})`);
+}
+function usar(h, quien) {
+  if (!isHole(h)) return;
+  validarHueco(h, quien);
   const k = nombreH(h);
   if (usados[k]) errs.push(`hueco ${k} usado por ${usados[k]} y ${quien}`);
   usados[k] = quien;
@@ -74,8 +86,16 @@ function patas(p) {
   }
   return [];
 }
+function recto(extremos) {
+  const [A, B] = extremos.map(px);
+  return Math.abs(A.x - B.x) <= 0.5 || Math.abs(A.y - B.y) <= 0.5;
+}
+const cables = PARTS.filter(p => p.type === 'wire' && !p.curve && p.pts.length === 2);
+const estados = CONFIG.prueba?.estados || [];
+const extremosEn = (p, estado) => [p.pts[0], p.sw && estado?.sw?.[p.id] || p.pts[1]];
 const todas = [];
 const ids = new Set();
+const pinesInstalados = new Map();
 for (const p of PARTS) {
   if (ids.has(p.id)) errs.push(`id repetido: ${p.id}`); ids.add(p.id);
   if (!STEPS[p.step - 1]) errs.push(`${p.id}: paso ${p.step} no existe`);
@@ -84,15 +104,7 @@ for (const p of PARTS) {
     // cables rectos: un tramo, horizontal o vertical (también en cada posición de un interruptor)
     if (p.curve) errs.push(`${p.id}: cable curvo; los cables deben ser rectos (un tramo horizontal o vertical)`);
     else if (e.length !== 2) errs.push(`${p.id}: cable con ${e.length} puntos; usa un solo tramo recto (dos cables que lleguen a la misma columna hacen la esquina)`);
-    else {
-      const [A, B] = e.map(px);
-      if (Math.abs(A.x - B.x) > 0.5 && Math.abs(A.y - B.y) > 0.5) errs.push(`${p.id}: cable en diagonal de ${e.map(nombreH).join(' a ')}; debe ir en una misma fila o una misma columna`);
-    }
-    if (p.sw) for (const [, dest] of (CONFIG.prueba?.estados || []).flatMap(E => Object.entries(E.sw || {}).filter(([k]) => k === p.id))) {
-      const [A, B] = [e[0], dest].map(px);
-      if (Math.abs(A.x - B.x) > 0.5 && Math.abs(A.y - B.y) > 0.5) errs.push(`${p.id}: en la prueba el interruptor va en diagonal hasta ${nombreH(dest)}`);
-      usar(dest, p.id + ' (prueba)');
-    }
+    else if (!recto(e)) errs.push(`${p.id}: cable en diagonal de ${e.map(nombreH).join(' a ')}; debe ir en una misma fila o una misma columna`);
     e.forEach(h => usar(h, p.id));
     if (p.sw) continue;                       // interruptor: no cuenta como conexión fija
     const hs = e.filter(isHole);
@@ -103,6 +115,7 @@ for (const p of PARTS) {
   const ls = patas(p);
   if (!ls.length) { errs.push(`${p.id}: tipo desconocido ${p.type}`); continue; }
   ls.forEach(l => { usar(l.h, p.id); todas.push(l); });
+  pinesInstalados.set(p, ls);
   if (p.type === 'res' || p.type === 'cap' || p.type === 'xtal') p._patas = ls;
   if (p.type === 'modulo') {
     const d = p.dibujo || {};
@@ -123,6 +136,134 @@ for (const p of PARTS) {
 }
 // externos (pines del esquema sin pieza): 'VM:1' -> [1,'T+']
 for (const [k, h] of Object.entries(CONFIG.externos || {})) todas.push({ h, keys: [k], net: null, ref: k.split(':')[0], externo: true });
+
+// Cada contorno ya tiene el desplazamiento de su protoboard. Un cable vertical
+// entre tableros se compara también con los cuerpos de los tableros intermedios.
+const cuerpos = PARTS.map(p => ({ p, caja: cuerpoJumper(p) })).filter(({ caja }) => caja);
+function tapa(extremos, { caja: { x0, x1, y0, y1 } }) {
+  const [a, b] = extremos.map(px);
+  return Math.max(a.x, b.x) >= x0 && Math.min(a.x, b.x) <= x1 &&
+         Math.max(a.y, b.y) >= y0 && Math.min(a.y, b.y) <= y1;
+}
+const pines = todas.filter(l => !l.cable && isHole(l.h)).map(l => l.h);
+function comprobarEstado(estado, paso) {
+  const activos = cables.filter(p => p.step <= paso);
+  const ocupados = new Map();
+  for (const [p, ls] of pinesInstalados) if (p.step <= paso) {
+    for (const { h } of ls) ocupados.set(nombreH(h), { p });
+  }
+  for (const p of activos) {
+    const extremos = extremosEn(p, estado);
+    for (const h of extremos.filter(isHole)) {
+      const k = nombreH(h), otro = ocupados.get(k);
+      if (otro && (h === estado.sw?.[p.id] || otro.movil)) {
+        errs.push(`paso ${paso}, prueba ${estado.id}: hueco ${k} usado por ${otro.p.id} y ${p.id}`);
+      }
+      ocupados.set(k, { p, movil: h === estado.sw?.[p.id] });
+    }
+  }
+}
+
+// Una tira de paso se puede sustituir solo si une exactamente dos jumpers
+// de la misma red y del mismo paso. Las patas, bornes y opciones de un
+// interruptor mantienen sus tiras aunque no se usen en el estado actual.
+const posiciones = p => [...p.pts, ...estados.map(e => extremosEn(p, e)[1])].filter(isHole);
+function salida(p, h, retirados) {
+  if (p.sw || !p.net || pines.some(a => node(a) === node(h))) return h;
+  const vecinos = cables.filter(c => c !== p && posiciones(c).some(a => node(a) === node(h)));
+  if (vecinos.length !== 1) return h;
+  const [v] = vecinos;
+  if (v.sw || v.net !== p.net || v.step !== p.step || !v.pts.every(isHole)) return h;
+  const otro = v.pts.find(a => node(a) !== node(h));
+  if (!otro) return h;
+  retirados.add(v);
+  return otro;
+}
+
+function desvio(p, extremos) {
+  if (p.sw || !extremos.every(isHole)) return null;
+  for (const moverVecinos of [true, false]) {
+    const retirados = new Set([p]);
+    const [a, b] = moverVecinos ? extremos.map(h => salida(p, h, retirados)) : extremos;
+    if (node(a) === node(b)) continue;
+    const ocupados = [...pines, ...cables.filter(c => !retirados.has(c)).flatMap(posiciones)];
+    const huecos = new Set(ocupados.map(nombreH));
+    const tiras = new Set(ocupados.map(node));
+    const existe = ([c, r, b = 1]) => Number.isInteger(c) && c >= 1 && c <= NC &&
+      Number.isInteger(b) && b >= 1 && b <= NB &&
+      (Object.hasOwn(FILA_IDX, r) || rieles.includes(r) && railHole(c));
+    const libre = tramo => tramo.every(h => existe(h) && !huecos.has(nombreH(h))) && recto(tramo) &&
+      !cuerpos.some(c => tapa(tramo, c));
+    const filas = h => rieles.includes(h[1]) ? [h[1]] : [...('abcde'.includes(h[1]) ? 'edcba' : 'fghij')];
+    const columnasDe = h => rieles.includes(h[1]) ? columnas : [h[0]];
+    const columnas = Array.from({ length: NC }, (_, i) => i + 1)
+      .sort((x, y) => Math.abs(x - a[0]) + Math.abs(x - b[0]) - Math.abs(y - a[0]) - Math.abs(y - b[0]));
+    for (const ca of columnasDe(a)) for (const cb of columnasDe(b)) {
+      for (const ra of filas(a)) for (const rb of filas(b)) {
+        const tramo = [[ca, ra, a[2]], [cb, rb, b[2]]];
+        if (libre(tramo)) return { retirados, tramos: [tramo] };
+      }
+    }
+    for (const c of columnas) {
+      const opciones = h => filas(h).flatMap(r => {
+        const puente = [c, r, h[2]];
+        if (rieles.includes(r)) return [{ puente, horizontal: null }];
+        if (c === h[0] || tiras.has(node(puente))) return [];
+        return filas(h).filter(f => f !== r).map(f => ({
+          puente, horizontal: [[h[0], f, h[2]], [c, f, h[2]]]
+        })).filter(({ horizontal }) => libre(horizontal));
+      });
+      for (const A of opciones(a)) for (const B of opciones(b)) {
+        const cruce = [A.puente, B.puente];
+        if (node(A.puente) !== node(B.puente) && libre(cruce)) {
+          return { retirados, tramos: [A.horizontal, cruce, B.horizontal].filter(Boolean) };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+const todosLosPasos = STEPS.map((_, i) => i + 1);
+const pasosPrueba = todosLosPasos.filter(paso => STEPS[paso - 1].test);
+for (const [i, estado] of estados.entries()) {
+  const pasos = i === 0 ? todosLosPasos : pasosPrueba;
+  for (const paso of pasos) {
+    if (cables.some(p => p.step <= paso && p.sw && estado.sw?.[p.id])) comprobarEstado(estado, paso);
+  }
+}
+for (const p of cables) {
+  const variantes = [{ extremos: p.pts, pasos: todosLosPasos }];
+  for (const [i, estado] of estados.entries()) if (p.sw && estado.sw?.[p.id]) {
+    const extremos = extremosEn(p, estado);
+    const pasos = i === 0 ? todosLosPasos : pasosPrueba;
+    if (!pasos.some(paso => paso >= p.step)) continue;
+    const contexto = `${p.id} (prueba ${estado.id})`;
+    validarHueco(extremos[1], contexto);
+    if (!recto(extremos)) errs.push(`${contexto}: el interruptor va en diagonal hasta ${nombreH(extremos[1])}`);
+    variantes.push({ extremos, pasos, estado: estado.id });
+  }
+  for (const { extremos, pasos, estado } of variantes) {
+    if (!recto(extremos)) continue;
+    for (const cuerpo of cuerpos) {
+      const afectados = pasos.filter(paso => paso >= Math.max(p.step, cuerpo.p.step));
+      if (!afectados.length || !tapa(extremos, cuerpo)) continue;
+      const primero = afectados[0], ultimo = afectados.at(-1);
+      const tramo = hs => hs.map(nombreH).join('–');
+      const componente = cuerpo.p;
+      const rango = afectados.length === ultimo - primero + 1 && primero !== ultimo
+        ? `${primero}–${ultimo}` : afectados.join(', ');
+      errs.push(`paso ${rango}` +
+        `${ultimo === STEPS.length ? ' (montaje final)' : ''}${estado ? ', prueba ' + estado : ''}: ` +
+        `cable ${p.id}, red ${p.net || 'sin nombre'}, ${tramo(extremos)} tapado por ` +
+        `${componente.ref || componente.id} ${componente.val || ''} (P${componente.tab || 1})`.trimEnd());
+      const propuesta = desvio(p, extremos);
+      errs.push(propuesta
+        ? `  Sustituye ${[...propuesta.retirados].map(c => c.id).join(', ')} por ${propuesta.tramos.map(tramo).join(', ')}. Actualiza los huecos en los datos y en el texto del paso.`
+        : '  Sin desvío automático por una columna libre. Revisa las tiras disponibles y redistribuye piezas si hace falta.');
+    }
+  }
+}
 
 // 1) coherencia interna por nombre de red
 const porRed = {};
@@ -168,5 +309,9 @@ if (jsonPath) {
 
 console.log(`${PARTS.length} piezas y cables, ${Object.keys(usados).length} huecos usados${resumen ? ', ' + resumen : ''}`);
 avisos.forEach(a => console.log('AVISO: ' + a));
-if (errs.length) { console.log('ERRORES:\n  ' + errs.join('\n  ')); process.exit(1); }
-console.log('OK: sin huecos repetidos y todas las redes coinciden');
+if (errs.length) {
+  console.log('ERRORES:\n  ' + errs.join('\n  '));
+  process.exitCode = 1;
+} else {
+  console.log('OK: sin huecos repetidos ni jumpers tapados y todas las redes coinciden');
+}

@@ -42,6 +42,19 @@ Lo que sigue salió de montar y verificar circuitos reales con esta plantilla. C
 - Mejor todavía: planifica las columnas para que las conexiones queden alineadas desde el principio. El colector del transistor de mando en la misma columna que el extremo de su resistencia se une con un puente vertical corto.
 - Los cables verticales que cruzan los rieles (de la fila a al riel exterior, o de una protoboard a otra) pasan por encima de los rieles de en medio. Si el cable no debe conectarse a ellos, elige una columna sin hueco en el riel.
 
+### Jumpers tapados por encapsulados y placas
+
+El contorno del `NUCLEO` se calcula en las coordenadas de cada tablero. Un jumper queda tapado si algún punto de su tramo recto, incluidos los extremos, entra en el cuerpo de un DIP, un operacional en DIP, una placa `modulo` o un adaptador de relé representado como DIP. La comprobación empieza cuando coexisten el cable y el cuerpo y llega hasta el montaje final. También se revisan las posiciones de prueba y los cuerpos que atraviesa un salto entre tableros.
+
+En el paso 9 del integrador M3, el puente ICN `P2·29f–29e` quedaba debajo del adaptador HQ19F K1. El commit `8510d60` conservó ICN con tres jumpers rectos en P2:
+
+1. `27h–32h` desde la tira accesible de A3.
+2. `32f–32e` por la canaleta a la derecha del relé.
+3. `32c–34c` hasta la tira que lleva ICN a P1.
+
+La tira inferior de la columna 32 une h con f y la superior une e con c. Comprueba que los huecos existen y están libres y que las tiras nuevas no conectan redes ajenas. El verificador busca un recorrido por una columna disponible y puede proponer sustituir también los jumpers vecinos del paso. Si el desvío requiere más espacio, redistribuye las piezas. Al aplicar un cambio, actualiza la lista de cables y el texto del paso, y vuelve a verificar el montaje con el mismo archivo de redes.
+
+
 ## LEDs
 
 - Un LED **siempre** va con una resistencia en serie: R = (V<sub>fuente</sub> − V<sub>F</sub>) / I. Usa I ≈ 10 mA para indicadores, y calcula y escribe el valor en `info`.
